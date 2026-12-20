@@ -2,6 +2,10 @@
 
 A full-stack flight booking system built with Flask and MySQL by [Winol Fernandes](https://winol0212.github.io/), featuring user and admin modules, flight search and booking, ticket management, and loyalty-points tracking with Bronze-to-Platinum tiers.
 
+[![SkyBook home page](docs/screenshot.jpg)](https://skybook-10o5.onrender.com)
+
+**▶ Live demo:** [https://skybook-10o5.onrender.com](https://skybook-10o5.onrender.com) *(free tier — the first load may take ~30–60 seconds to wake up)*
+
 ## Table of Contents
 - [Project Overview](#project-overview)
 - [Features](#features)
