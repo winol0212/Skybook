@@ -404,3 +404,19 @@ For issues or questions, refer to:
 ## Author
 
 **Winol Fernandes** — [Portfolio](https://winol0212.github.io/) · [GitHub](https://github.com/winol0212) · [LinkedIn](https://www.linkedin.com/in/winol-fernandes-803591349)
+
+## Live demo mode
+
+With no database settings, SkyBook runs in demo mode on an embedded SQLite
+database seeded from `flightbooking.sql` — no MySQL server needed:
+
+```bash
+pip install -r requirements.txt
+gunicorn wsgi:app
+```
+
+Demo logins: user `alice@example.com` / `pass123`,
+admin `alice@example.com` / `password123`.
+
+To use MySQL instead, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`
+and `DB_NAME` environment variables.
