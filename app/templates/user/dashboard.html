@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyBook — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky: #0ea5e9;
+    --night: #0b1120;
+    --panel: #111827;
+    --panel2: #1a2236;
+    --border: rgba(255,255,255,0.08);
+    --muted: rgba(255,255,255,0.38);
+    --text: #f0f4ff;
+    --accent: #38bdf8;
+    --gold: #f59e0b;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--night);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+  }
+
+  /* Background */
+  .bg {
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 80% 50% at 60% 0%, #0c2a4a 0%, #0b1120 60%);
+    pointer-events: none;
+  }
+  .stars {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 50%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 50% 10%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 75% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 20% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 85%, rgba(255,255,255,0.4) 0%, transparent 100%);
+  }
+  .orb {
+    position: fixed; width: 600px; height: 600px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 70%);
+    top: -150px; right: -100px; z-index: 0; pointer-events: none;
+    animation: pulse 7s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  /* Layout */
+  .page { position: relative; z-index: 1; min-height: 100vh; }
+
+  /* Navbar */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11,17,32,0.8);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800;
+    color: var(--text); text-decoration: none;
+  }
+  .nav-brand-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--sky), #38bdf8);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .nav-brand span { color: var(--accent); }
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+  .nav-user {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; color: var(--muted);
+  }
+  .nav-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--sky), #38bdf8);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: #fff;
+  }
+  .btn-logout {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 14px;
+    font-size: 13px; font-family: 'DM Sans', sans-serif;
+    color: var(--muted); cursor: pointer; text-decoration: none;
+    transition: background 0.2s, color 0.2s;
+  }
+  .btn-logout:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+
+  /* Main content */
+  .main { max-width: 1100px; margin: 0 auto; padding: 36px 24px; }
+
+  /* Welcome */
+  .welcome {
+    margin-bottom: 32px;
+    animation: fadeUp 0.5s ease both;
+  }
+  .welcome-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .welcome-title {
+    font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .welcome-title span { color: var(--accent); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 16px; margin-bottom: 28px;
+    animation: fadeUp 0.5s ease 0.1s both;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .stat-icon-wrap {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .stat-icon-wrap.blue { background: rgba(14,165,233,0.15); }
+  .stat-icon-wrap.gold { background: rgba(245,158,11,0.15); }
+  .stat-icon-wrap.green { background: rgba(16,185,129,0.15); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+  .stat-value.gold { color: var(--gold); }
+  .stat-value.blue { color: var(--accent); }
+
+  /* Action buttons */
+  .action-row {
+    display: flex; gap: 12px; margin-bottom: 32px; flex-wrap: wrap;
+    animation: fadeUp 0.5s ease 0.2s both;
+  }
+  .btn-action {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 20px; border-radius: 12px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    text-decoration: none; transition: transform 0.15s, box-shadow 0.15s;
+    border: none; cursor: pointer;
+  }
+  .btn-action.primary {
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(14,165,233,0.3);
+  }
+  .btn-action.primary:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(14,165,233,0.4); }
+  .btn-action.secondary {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-action.secondary:hover { background: var(--panel2); transform: translateY(-1px); }
+
+  /* Table section */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+    animation: fadeUp 0.5s ease 0.3s both;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 600;
+  }
+  .section-badge {
+    font-size: 12px; color: var(--muted);
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 3px 10px;
+  }
+
+  /* Table */
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+    animation: fadeUp 0.5s ease 0.35s both;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr {
+    border-bottom: 1px solid var(--border);
+    background: var(--panel2);
+  }
+  th {
+    padding: 14px 20px; text-align: left;
+    font-size: 11px; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  td {
+    padding: 16px 20px; font-size: 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--text);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  .flight-route {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 500;
+  }
+  .flight-arrow { color: var(--accent); font-size: 16px; }
+
+  .price-original { font-weight: 500; }
+  .price-discounted {
+    color: #10b981; font-weight: 600;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .price-dash { color: var(--muted); }
+
+  .actions-cell { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn-discount {
+    font-size: 12px; padding: 5px 12px; border-radius: 6px;
+    background: rgba(14,165,233,0.12); border: 1px solid rgba(14,165,233,0.25);
+    color: var(--accent); text-decoration: none; font-weight: 500;
+    transition: background 0.2s;
+  }
+  .btn-discount:hover { background: rgba(14,165,233,0.22); }
+  .btn-cancel {
+    font-size: 12px; padding: 5px 12px; border-radius: 6px;
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);
+    color: #f87171; text-decoration: none; font-weight: 500;
+    transition: background 0.2s;
+  }
+  .btn-cancel:hover { background: rgba(239,68,68,0.2); }
+  .not-eligible { font-size: 12px; color: var(--muted); font-style: italic; }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-text { font-size: 15px; margin-bottom: 16px; }
+  .empty-sub { font-size: 13px; opacity: 0.6; }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="stars"></div>
+<div class="orb"></div>
+
+<div class="page">
+  <!-- Navbar -->
+  <nav>
+    <a href="#" class="nav-brand">
+      <div class="nav-brand-icon">✈</div>
+      Sky<span>Book</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-user">
+        <div class="nav-avatar">{{ session['user_name'][0].upper() }}</div>
+        <span>{{ session['user_name'] }}</span>
+      </div>
+      <a href="{{ url_for('user.logout_user') }}" class="btn-logout">Logout</a>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <div class="main">
+{% if request.args.get('booked') %}
+  <div id="notif" style="margin-bottom:20px;padding:12px 16px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);color:#6ee7b7;font-size:14px;transition:opacity 0.5s ease;">
+    ✅ Flight booked successfully!
+  </div>
+{% endif %}
+{% if request.args.get('cancelled') %}
+  <div id="notif" style="margin-bottom:20px;padding:12px 16px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#fca5a5;font-size:14px;transition:opacity 0.5s ease;">
+    ✅ Flight cancelled successfully!
+  </div>
+{% endif %}
+
+<script>
+  const notif = document.getElementById('notif');
+  if (notif) {
+    setTimeout(() => {
+      notif.style.opacity = '0';
+      setTimeout(() => notif.remove(), 500);
+    }, 3000); // disappears after 3 seconds
+  }
+</script>
+    <!-- Welcome -->
+    <div class="welcome">
+      <div class="welcome-sub">Good to see you back 👋</div>
+      <div class="welcome-title">Welcome, <span>{{ session['user_name'] }}</span></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon-wrap gold">🏆</div>
+        <div>
+          <div class="stat-label">Loyalty Points</div>
+          <div class="stat-value gold">{{ loyalty.points if loyalty else 0 }}</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon-wrap blue">⭐</div>
+        <div>
+          <div class="stat-label">Tier Level</div>
+          <div class="stat-value blue">{{ loyalty.tier_level if loyalty else 'None' }}</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon-wrap green">🎫</div>
+        <div>
+          <div class="stat-label">Booked Flights</div>
+          <div class="stat-value">{{ flights|length if flights else 0 }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="action-row">
+      <a href="{{ url_for('user.book_flight_view') }}" class="btn-action primary">
+        ✈ Book a Flight
+      </a>
+      <a href="{{ url_for('user.change_password') }}" class="btn-action secondary">
+        🔒 Change Password
+      </a>
+      <a href="{{ url_for('user.profile') }}" class="btn-action secondary">
+        👤 Update Profile
+      </a>
+    </div>
+
+    <!-- Bookings table -->
+    <div class="section-header">
+      <div class="section-title">My Bookings</div>
+      <div class="section-badge">{{ flights|length if flights else 0 }} flights</div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Flight Route</th>
+            <th>Original Price</th>
+            <th>Discounted Price</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if flights %}
+            {% for flight in flights %}
+            <tr>
+              <td>
+                <div class="flight-route">
+                  <span>{{ flight.source }}</span>
+                  <span class="flight-arrow">→</span>
+                  <span>{{ flight.destination }}</span>
+                </div>
+              </td>
+              <td><span class="price-original">₹{{ flight.BookedPrice }}</span></td>
+              <td>
+                {% if flight.DiscountedPrice is not none and flight.DiscountedPrice < flight.BookedPrice %}
+                  <span class="price-discounted">✓₹{{ flight.DiscountedPrice }}</span>
+                {% else %}
+                  <span class="price-dash">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="actions-cell">
+                  {% if loyalty and loyalty.points >= 100 and (flight.DiscountedPrice is none or flight.DiscountedPrice == flight.BookedPrice) %}
+                    <a href="{{ url_for('user.apply_discount_view', booking_id=flight.ticket_id) }}" class="btn-discount">Apply Discount</a>
+                  {% else %}
+                    <span class="not-eligible">Not eligible</span>
+                  {% endif %}
+                  <a href="{{ url_for('user.cancel_flight', booking_id=flight.ticket_id, flight_id=flight.flight_id) }}" class="btn-cancel">Cancel</a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="4">
+                <div class="empty-state">
+                  <div class="empty-icon">✈</div>
+                  <div class="empty-text">No flights booked yet</div>
+                  <div class="empty-sub">Start by booking your first flight!</div>
+                </div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

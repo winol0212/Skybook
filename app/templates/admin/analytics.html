@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyBook — Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --night: #0b1120; --panel: #111827; --panel2: #1a2236; --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38); --text: #f0f4ff; --accent: #fbbf24; --gold: #f59e0b; --sky: #0ea5e9; }
+  body { min-height: 100vh; background: var(--night); font-family: 'DM Sans', sans-serif; color: var(--text); }
+  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 80% 50% at 40% 0%, #1a1200 0%, #0b1120 60%); pointer-events: none; }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.5) 0%, transparent 100%), radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.6) 0%, transparent 100%), radial-gradient(1px 1px at 80% 30%, rgba(255,255,255,0.4) 0%, transparent 100%), radial-gradient(1px 1px at 30% 70%, rgba(255,255,255,0.3) 0%, transparent 100%); }
+  .orb { position: fixed; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,0.08) 0%, transparent 70%); top: -150px; right: -100px; z-index: 0; pointer-events: none; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: rgba(11,17,32,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 100; }
+  .nav-brand { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--text); text-decoration: none; }
+  .nav-brand-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #f59e0b, #fbbf24); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .nav-brand span { color: var(--accent); }
+  .btn-back { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 13px; color: var(--muted); text-decoration: none; transition: background 0.2s; }
+  .btn-back:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+
+  .main { max-width: 1200px; margin: 0 auto; padding: 36px 24px; position: relative; z-index: 1; }
+
+  .page-header { margin-bottom: 32px; animation: fadeUp 0.5s ease both; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .page-title span { color: var(--accent); }
+
+  /* Charts grid */
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-full { grid-column: 1 / -1; }
+  .chart-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; animation: fadeUp 0.5s ease both; }
+  .chart-card img { width: 100%; border-radius: 10px; display: block; }
+
+  .no-data { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; }
+  .no-data-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.4; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="stars"></div><div class="orb"></div>
+
+<nav>
+  <a href="#" class="nav-brand"><div class="nav-brand-icon">✈</div>Sky<span>Book</span></a>
+  <a href="{{ url_for('admin.admin_dashboard') }}" class="btn-back">← Dashboard</a>
+</nav>
+
+<div class="main">
+  <div class="page-header">
+    <div class="page-sub">Admin Panel</div>
+    <div class="page-title">📊 <span>Analytics</span> Overview</div>
+  </div>
+
+  <div class="charts-grid">
+
+    <!-- Flight Status Pie -->
+    <div class="chart-card">
+      {% if charts.flight_status %}
+        <img src="data:image/png;base64,{{ charts.flight_status }}" alt="Flight Status">
+      {% else %}
+        <div class="no-data"><div class="no-data-icon">✈</div><div>No flight data yet</div></div>
+      {% endif %}
+    </div>
+
+    <!-- Economy vs Business Pie -->
+    <div class="chart-card">
+      {% if charts.booking_class %}
+        <img src="data:image/png;base64,{{ charts.booking_class }}" alt="Booking Class">
+      {% else %}
+        <div class="no-data"><div class="no-data-icon">🎫</div><div>No booking data yet</div></div>
+      {% endif %}
+    </div>
+
+    <!-- Loyalty Tier Pie -->
+    <div class="chart-card">
+      {% if charts.loyalty_tiers %}
+        <img src="data:image/png;base64,{{ charts.loyalty_tiers }}" alt="Loyalty Tiers">
+      {% else %}
+        <div class="no-data"><div class="no-data-icon">🏆</div><div>No loyalty data yet</div></div>
+      {% endif %}
+    </div>
+
+    <!-- Top Routes Bar -->
+    <div class="chart-card">
+      {% if charts.top_routes %}
+        <img src="data:image/png;base64,{{ charts.top_routes }}" alt="Top Routes">
+      {% else %}
+        <div class="no-data"><div class="no-data-icon">🗺</div><div>No route data yet</div></div>
+      {% endif %}
+    </div>
+
+    <!-- Revenue Bar (full width) -->
+    <div class="chart-card chart-full">
+      {% if charts.revenue %}
+        <img src="data:image/png;base64,{{ charts.revenue }}" alt="Revenue by Route">
+      {% else %}
+        <div class="no-data"><div class="no-data-icon">💰</div><div>No revenue data yet</div></div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

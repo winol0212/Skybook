@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyBook — Book a Flight</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --night: #0b1120; --panel: #111827; --panel2: #1a2236; --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38); --text: #f0f4ff; --accent: #38bdf8; --sky: #0ea5e9; }
+  body { min-height: 100vh; background: var(--night); font-family: 'DM Sans', sans-serif; color: var(--text); }
+  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 80% 50% at 60% 0%, #0c2a4a 0%, #0b1120 60%); pointer-events: none; }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: radial-gradient(1px 1px at 15% 25%, rgba(255,255,255,0.5) 0%, transparent 100%), radial-gradient(1px 1px at 65% 15%, rgba(255,255,255,0.6) 0%, transparent 100%), radial-gradient(1px 1px at 40% 75%, rgba(255,255,255,0.3) 0%, transparent 100%); }
+  .orb { position: fixed; width: 500px; height: 500px; border-radius: 50%; background: radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 70%); top: -100px; right: -100px; z-index: 0; pointer-events: none; animation: pulse 7s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px; border-bottom: 1px solid var(--border); background: rgba(11,17,32,0.8); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 100; }
+  .nav-brand { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--text); text-decoration: none; }
+  .nav-brand-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--sky), #38bdf8); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .nav-brand span { color: var(--accent); }
+  .btn-back { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 13px; color: var(--muted); text-decoration: none; transition: background 0.2s; }
+  .btn-back:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+  .main { max-width: 640px; margin: 0 auto; padding: 40px 24px; position: relative; z-index: 1; }
+  .page-header { margin-bottom: 24px; animation: fadeUp 0.5s ease both; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 32px; animation: fadeUp 0.5s ease 0.1s both; }
+  .section-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.5); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
+  .input-wrap { position: relative; }
+  .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; opacity: 0.4; pointer-events: none; }
+  .field input, .field select { width: 100%; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px 13px 42px; font-size: 14px; font-family: 'DM Sans', sans-serif; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s; appearance: none; }
+  .field input::placeholder { color: rgba(255,255,255,0.2); }
+  .field input:focus, .field select:focus { border-color: rgba(14,165,233,0.6); box-shadow: 0 0 0 3px rgba(14,165,233,0.12); }
+  .field select option { background: #1a2236; }
+  .seat-counter { display: flex; align-items: center; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .seat-btn { width: 52px; height: 50px; background: transparent; border: none; color: var(--accent); font-size: 22px; cursor: pointer; transition: background 0.2s; }
+  .seat-btn:hover { background: rgba(14,165,233,0.12); }
+  .seat-count { flex: 1; text-align: center; font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; color: var(--text); border: none; background: transparent; outline: none; pointer-events: none; }
+  .seat-max { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  /* Discount box */
+  .discount-box { border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; }
+  .discount-eligible { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); cursor: pointer; }
+  .discount-locked { background: var(--panel2); border: 1px solid var(--border); opacity: 0.6; }
+  .discount-top { display: flex; align-items: center; justify-content: space-between; }
+  .discount-left { display: flex; align-items: center; gap: 10px; }
+  .discount-title { font-size: 14px; font-weight: 600; }
+  .discount-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .discount-badge { padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .badge-gold { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #fbbf24; }
+  .badge-grey { background: var(--panel); border: 1px solid var(--border); color: var(--muted); }
+  .toggle-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(245,158,11,0.15); }
+  .toggle { width: 42px; height: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: #f59e0b; border-color: #f59e0b; }
+  .toggle::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left 0.2s; }
+  .toggle.on::after { left: 20px; }
+  .toggle-text { font-size: 13px; color: var(--muted); }
+  .toggle-text.on { color: #fbbf24; font-weight: 500; }
+  /* Price summary */
+  .price-summary { background: var(--panel2); border: 1px solid rgba(14,165,233,0.2); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; }
+  .price-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 10px; }
+  .price-row:last-child { margin-bottom: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+  .price-label { color: var(--muted); }
+  .price-val { font-weight: 500; }
+  .price-total { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
+  .price-saving { color: #10b981; font-weight: 600; }
+  .pts-badge { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: #fbbf24; }
+  .saving-row { display: none; }
+  .saving-row.visible { display: flex; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .btn { width: 100%; margin-top: 8px; padding: 14px; background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none; border-radius: 12px; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; color: #fff; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 4px 24px rgba(14,165,233,0.3); }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(14,165,233,0.4); }
+  .flash { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); color: #6ee7b7; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="stars"></div><div class="orb"></div>
+<nav>
+  <a href="#" class="nav-brand"><div class="nav-brand-icon">✈</div>Sky<span>Book</span></a>
+  <a href="{{ url_for('user.user_dashboard') }}" class="btn-back">← Dashboard</a>
+</nav>
+<div class="main">
+  <div class="page-header">
+    <div class="page-sub">Ready to fly?</div>
+    <div class="page-title">✈ Book a Flight</div>
+  </div>
+  <div class="card">
+ 
+    <form method="POST" id="bookingForm">
+      <div class="section-label">Flight Selection</div>
+      <div class="field">
+        <label>Choose a Flight</label>
+        <div class="input-wrap">
+          <span class="input-icon">✈</span>
+          <select id="flight_select" name="flight_id" required onchange="updatePrice()">
+            <option value="" data-price="0">— Select a flight —</option>
+            {% for flight in flights %}
+            <option value="{{ flight.flight_id }}" data-price="{{ flight.price }}">
+              {{ flight.source }} → {{ flight.destination }} — ₹{{ flight.price }} per seat
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Starting Seat Number</label>
+        <div class="input-wrap">
+          <span class="input-icon">💺</span>
+          <input type="number" name="seat_no" required placeholder="e.g. 12" min="1">
+        </div>
+      </div>
+      <div class="field">
+        <label>Number of Seats</label>
+        <div class="seat-counter">
+          <button type="button" class="seat-btn" onclick="changeSeats(-1)">−</button>
+          <input type="number" class="seat-count" name="num_seats" id="num_seats" value="1" min="1" max="10" readonly>
+          <button type="button" class="seat-btn" onclick="changeSeats(1)">+</button>
+        </div>
+        <div class="seat-max">Max 10 seats per booking.</div>
+      </div>
+
+      <div class="section-label" style="margin-top:8px;">Loyalty Discount</div>
+
+      {% if loyalty and loyalty.points >= 100 %}
+      <div class="discount-box discount-eligible" onclick="toggleDiscount()">
+        <div class="discount-top">
+          <div class="discount-left">
+            <span style="font-size:22px;">🏆</span>
+            <div>
+              <div class="discount-title">Apply 10% Loyalty Discount</div>
+              <div class="discount-sub">You have <strong>{{ loyalty.points }} points</strong> — 50 pts will be deducted</div>
+            </div>
+          </div>
+          <span class="discount-badge badge-gold">10% OFF</span>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle" id="disc-toggle"></div>
+          <span class="toggle-text" id="disc-text">Tap to apply discount</span>
+        </div>
+      </div>
+      <input type="hidden" name="apply_discount" id="apply_discount_input" value="0">
+
+      {% else %}
+      <div class="discount-box discount-locked">
+        <div class="discount-top">
+          <div class="discount-left">
+            <span style="font-size:22px;">🔒</span>
+            <div>
+              <div class="discount-title">Discount Locked</div>
+              <div class="discount-sub">
+                {% if loyalty %}Need {{ 100 - loyalty.points }} more points to unlock (you have {{ loyalty.points }})
+                {% else %}Book flights to earn points and unlock discounts{% endif %}
+              </div>
+            </div>
+          </div>
+          <span class="discount-badge badge-grey">Need 100 pts</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Price Summary -->
+      <div class="price-summary">
+        <div class="price-row"><span class="price-label">Price per seat</span><span class="price-val" id="pps">₹0.00</span></div>
+        <div class="price-row"><span class="price-label">Number of seats</span><span class="price-val" id="seat-disp">1</span></div>
+        <div class="price-row saving-row" id="saving-row"><span class="price-label">Discount (10%)</span><span class="price-saving" id="saving-val">-₹0.00</span></div>
+        <div class="price-row"><span class="price-label">Points earned</span><span class="pts-badge" id="pts-earn">🏆 +10 pts</span></div>
+        <div class="price-row"><span class="price-label" style="font-weight:600;color:var(--text)">Total</span><span class="price-total" id="total-price">₹0.00</span></div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="section-label">Payment Details</div>
+      <div class="field">
+        <label>Card Number</label>
+        <div class="input-wrap">
+          <span class="input-icon">💳</span>
+          <input type="text" name="card_no" maxlength="16" required placeholder="1234 5678 9012 3456">
+        </div>
+      </div>
+      <div class="field">
+        <label>Expiration Date</label>
+        <div class="input-wrap">
+          <span class="input-icon">📅</span>
+          <input type="date" name="expire_date" required>
+        </div>
+      </div>
+      <button type="submit" class="btn" id="submit-btn">Confirm Booking →</button>
+    </form>
+  </div>
+</div>
+<script>
+  let price = 0, discOn = false;
+  function updatePrice() {
+    const sel = document.getElementById('flight_select');
+    price = parseFloat(sel.options[sel.selectedIndex].getAttribute('data-price')) || 0;
+    recalc();
+  }
+  function changeSeats(d) {
+    const el = document.getElementById('num_seats');
+    let v = parseInt(el.value) + d;
+    el.value = Math.min(10, Math.max(1, v));
+    recalc();
+  }
+  function toggleDiscount() {
+    discOn = !discOn;
+    document.getElementById('disc-toggle').classList.toggle('on', discOn);
+    const txt = document.getElementById('disc-text');
+    txt.classList.toggle('on', discOn);
+    txt.textContent = discOn ? '✓ Discount applied!' : 'Tap to apply discount';
+    document.getElementById('apply_discount_input').value = discOn ? '1' : '0';
+    recalc();
+  }
+  function recalc() {
+    const seats = parseInt(document.getElementById('num_seats').value) || 1;
+    const sub = price * seats;
+    const saving = discOn ? sub * 0.1 : 0;
+    const total = sub - saving;
+    const pts = seats * 10;
+    document.getElementById('pps').textContent = '₹' + price.toFixed(2);
+    document.getElementById('seat-disp').textContent = seats;
+    document.getElementById('total-price').textContent = '₹' + total.toFixed(2);
+    document.getElementById('pts-earn').textContent = '🏆 +' + pts + ' pts';
+    const sr = document.getElementById('saving-row');
+    if (saving > 0) { sr.classList.add('visible'); document.getElementById('saving-val').textContent = '-₹' + saving.toFixed(2); }
+    else { sr.classList.remove('visible'); }
+    document.getElementById('submit-btn').textContent = discOn
+      ? `Confirm ${seats} Seat(s) — ₹${total.toFixed(2)} (10% off) →`
+      : seats > 1 ? `Confirm ₹{seats} Seats — $${total.toFixed(2)} →`
+      : `Confirm Booking — ₹${total.toFixed(2)} →`;
+  }
+  updatePrice();
+</script>
+</body>
+</html>

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyBook — Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky: #0ea5e9;
+    --sky-dark: #0284c7;
+    --night: #0b1120;
+    --panel: #111827;
+    --panel2: #1a2236;
+    --border: rgba(255,255,255,0.08);
+    --muted: rgba(255,255,255,0.38);
+    --text: #f0f4ff;
+    --accent: #38bdf8;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--night);
+    font-family: 'DM Sans', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Animated sky background */
+  .bg {
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 80% 60% at 60% 10%, #0c2a4a 0%, #0b1120 60%);
+  }
+
+  .stars {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 50% 15%, rgba(255,255,255,0.7) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 35%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 20% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 80%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 25%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 90%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 65% 75%, rgba(255,255,255,0.4) 0%, transparent 100%);
+  }
+
+  /* Glowing orb */
+  .orb {
+    position: fixed;
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(14,165,233,0.18) 0%, transparent 70%);
+    top: -100px; right: -50px;
+    z-index: 0;
+    animation: pulse 6s ease-in-out infinite;
+  }
+  .orb2 {
+    position: fixed;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56,189,248,0.1) 0%, transparent 70%);
+    bottom: -50px; left: -80px;
+    z-index: 0;
+    animation: pulse 8s ease-in-out infinite reverse;
+  }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.15); opacity: 0.7; }
+  }
+
+  /* Plane trail SVG */
+  .plane-trail {
+    position: fixed;
+    top: 18%; left: 0; right: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    animation: trailFly 12s ease-in-out 1s infinite;
+  }
+  @keyframes trailFly {
+    0% { opacity: 0; transform: translateX(-120px); }
+    10% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(120vw); }
+  }
+
+  /* Main card */
+  .card-wrap {
+    position: relative; z-index: 10;
+    width: 100%; max-width: 420px;
+    padding: 24px;
+    animation: fadeUp 0.7s cubic-bezier(.22,.68,0,1.2) both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(32px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Logo / Brand */
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s cubic-bezier(.22,.68,0,1.2) 0.1s both;
+  }
+  .brand-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--sky), #38bdf8);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .brand-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px; font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .brand-name span { color: var(--accent); }
+
+  /* Card */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px 32px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    animation: fadeUp 0.7s cubic-bezier(.22,.68,0,1.2) 0.15s both;
+  }
+
+  .card-header { margin-bottom: 28px; }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px; font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  .card-sub {
+    font-size: 14px; color: var(--muted);
+    font-weight: 300;
+  }
+
+  /* Form */
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: block;
+    font-size: 12px; font-weight: 500;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .input-wrap { position: relative; }
+  .input-icon {
+    position: absolute; left: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px; opacity: 0.4;
+    pointer-events: none;
+  }
+  .field input {
+    width: 100%;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 14px 13px 42px;
+    font-size: 15px; font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .field input::placeholder { color: rgba(255,255,255,0.2); }
+  .field input:focus {
+    border-color: rgba(14,165,233,0.6);
+    box-shadow: 0 0 0 3px rgba(14,165,233,0.12);
+    background: #1e2d45;
+  }
+
+  .forgot {
+    display: block; text-align: right;
+    font-size: 12px; color: var(--accent);
+    text-decoration: none; margin-top: 6px;
+    opacity: 0.7; transition: opacity 0.2s;
+  }
+  .forgot:hover { opacity: 1; }
+
+  /* Button */
+  .btn {
+    width: 100%; margin-top: 8px;
+    padding: 14px;
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    border: none; border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 600;
+    color: #fff; cursor: pointer;
+    letter-spacing: 0.03em;
+    position: relative; overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 24px rgba(14,165,233,0.35);
+  }
+  .btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(14,165,233,0.45); }
+  .btn:hover::after { opacity: 1; }
+  .btn:active { transform: translateY(0); }
+
+  .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* Divider */
+  .divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 24px 0;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+  .divider span { font-size: 12px; color: var(--muted); }
+
+  /* Register link */
+  .register-row {
+    text-align: center;
+    font-size: 14px; color: var(--muted);
+  }
+  .register-row a {
+    color: var(--accent); text-decoration: none; font-weight: 500;
+    transition: opacity 0.2s;
+  }
+  .register-row a:hover { opacity: 0.8; }
+
+  /* Route badge */
+  .route-badge {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 24px;
+    font-size: 13px;
+  }
+  .route-city { color: var(--text); font-weight: 500; font-family: 'Syne', sans-serif; }
+  .route-arrow { color: var(--accent); font-size: 18px; letter-spacing: 2px; }
+  .route-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="stars"></div>
+<div class="orb"></div>
+<div class="orb2"></div>
+
+<!-- Animated plane -->
+<svg class="plane-trail" viewBox="0 0 1440 40" height="40" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0 20 Q200 5 400 20 Q600 35 800 20 Q1000 5 1200 20 Q1320 28 1440 22" stroke="rgba(56,189,248,0.25)" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>
+  <text x="1380" y="16" font-size="18" fill="rgba(255,255,255,0.7)">✈</text>
+</svg>
+
+<div class="card-wrap">
+  <div class="brand">
+    <div class="brand-icon">✈</div>
+    <div class="brand-name">Sky<span>Book</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Welcome back</div>
+      <div class="card-sub">Sign in to manage your flights</div>
+    </div>
+
+    <!-- Decorative route badge -->
+    <div class="route-badge">
+      <div>
+        <div class="route-city">BOM</div>
+        <div class="route-sub">Mumbai</div>
+      </div>
+      <div class="route-arrow">— ✈ —</div>
+      <div style="text-align:right">
+        <div class="route-city">DEL</div>
+        <div class="route-sub">New Delhi</div>
+      </div>
+    </div>
+
+    <form method="POST" action="/user/login">
+      <div class="field">
+        <label>Email address</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉</span>
+          <input type="email" name="email" placeholder="you@example.com" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" name="password" placeholder="Enter your password" required>
+        </div>
+        <a href="{{ url_for('user.forgot_password') }}" class="forgot">Forgot password?</a>
+      </div>
+
+      <button type="submit" class="btn">
+        <div class="btn-inner">
+          <span>Sign In</span>
+          <span>→</span>
+        </div>
+      </button>
+    </form>
+
+    <div class="divider"><span>or</span></div>
+
+    <div class="register-row">
+      Don't have an account? <a href="/user/register">Create one →</a>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
