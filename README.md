@@ -153,17 +153,15 @@ flight_booking_system/
 
 ## Installation and Setup
 
-### Step 1: Clone or Download the Project
+### Step 1: Clone the Project
 ```bash
-# Download the entire project folder
-# Extract it to your desired location
+git clone https://github.com/winol0212/Skybook.git
+cd Skybook
 ```
 
 ### Step 2: Install Python Dependencies
 ```bash
-# Navigate to the project directory
-cd c:\Users\[YourUsername]\OneDrive\Desktop\OnlineFlightBookingApp\flight_booking_system
-
+# From the project directory (Skybook/)
 # Install required packages
 pip install -r requirements.txt
 
@@ -176,29 +174,25 @@ pip install mysql-connector-python
 1. Open MySQL Workbench or MySQL Command Line
 2. Create the database:
    ```sql
-   CREATE DATABASE csce5350_grp5_flightbooking;
+   CREATE DATABASE skybook;
    ```
 3. Open the `flightbooking.sql` file and execute all DDL (CREATE TABLE) statements
 4. Execute the sample INSERT statements to populate initial data
 
 ### Step 4: Configure Database Connection
-Set environment variables for your MySQL credentials (recommended), or edit the defaults in `config.py`:
-```python
-DB_CONFIG = {
-    'host': '127.0.0.1',          # Your MySQL host
-    'user': 'root',               # Your MySQL username
-    'password': '',               # Set DB_PASSWORD instead of hard-coding it
-    'database': 'csce5350_grp5_flightbooking'
-}
+Set environment variables for your MySQL credentials:
+```bash
+export DB_HOST=127.0.0.1        # Your MySQL host
+export DB_USER=root             # Your MySQL username
+export DB_PASSWORD=your-password
+export DB_NAME=skybook
 ```
 
 ## Running the Application
 
 ### Start the Application
 ```bash
-# Navigate to the project directory
-cd c:\Users\[YourUsername]\OneDrive\Desktop\OnlineFlightBookingApp\flight_booking_system
-
+# From the project directory (Skybook/)
 # Run the Flask application
 python run.py
 ```
