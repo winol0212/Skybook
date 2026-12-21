@@ -9,7 +9,7 @@ border-radius:90px 90px 22px 22px;padding:34px 18px 20px}
 gap:6px;align-items:center;margin-bottom:6px}
 .row-num{text-align:center;color:var(--muted);font-size:.8rem;font-weight:700}
 .seat{border:1px solid var(--border);background:var(--surface);color:var(--text);
-border-radius:9px 9px 4px 4px;padding:8px 0;font-weight:700;cursor:pointer;font-size:.82rem;
+border-radius:9px 9px 4px 4px;padding:11px 0;font-weight:700;cursor:pointer;font-size:.82rem;
 font-family:inherit}
 .seat:hover:not(:disabled){border-color:var(--brand)}
 .seat.selected{background:var(--brand);color:#fff;border-color:var(--brand)}
@@ -25,6 +25,8 @@ border:1px solid var(--border);background:var(--surface)}
 .zone-label{text-align:center;color:var(--muted);font-size:.78rem;font-weight:800;
 letter-spacing:.08em;text-transform:uppercase;margin:12px 0 8px}
 @media(max-width:900px){.book-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.cabin{padding:26px 10px 16px;border-radius:64px 64px 20px 20px}
+.seat-row{grid-template-columns:20px repeat(3,1fr) 16px repeat(3,1fr);gap:5px}}
 </style>{% endblock %}
 {% block content %}
 <h1>Select seats &amp; pay</h1>
