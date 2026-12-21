@@ -1,4 +1,4 @@
-use `csce5350_grp5_flightbooking`;
+use `skybook`;
 
 -- Step 1: Create tables with no foreign key dependencies
 CREATE TABLE Admin (
@@ -187,7 +187,7 @@ CREATE TABLE Passenger_Ticket (
 --------------------------------------------------------------------------------------------------
 
 
-use `csce5350_grp5_flightbooking`;
+use `skybook`;
 
 INSERT INTO Admin (admin_id, admin_name, admin_email, admin_pwd) VALUES
 (1, 'Alice Johnson', 'alice@example.com', 'password123'),

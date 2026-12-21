@@ -20,7 +20,7 @@ DB_CONFIG = {
     'port': int(os.environ.get('DB_PORT', 3306)),
     'user': os.environ.get('DB_USER', 'root'),
     'password': os.environ.get('DB_PASSWORD', ''),
-    'database': os.environ.get('DB_NAME', 'csce5350_grp5_flightbooking'),
+    'database': os.environ.get('DB_NAME', 'skybook'),
     'connection_timeout': 5,
 }
 
