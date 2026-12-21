@@ -1,176 +1,85 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SkyBook — Flight Booking System</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --sky: #0ea5e9; --night: #0b1120; --panel: #111827; --panel2: #1a2236;
-    --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38);
-    --text: #f0f4ff; --accent: #38bdf8; --gold: #f59e0b;
-  }
-  body { min-height: 100vh; background: var(--night); font-family: 'DM Sans', sans-serif; color: var(--text); overflow-x: hidden; }
+{% extends 'base.html' %}
+{% block title %}SkyBook — Book flights across India{% endblock %}
+{% block extra_head %}<style>
+.hero{position:relative;border-radius:24px;overflow:hidden;color:#fff;margin-bottom:26px;
+background:#0369a1 url('{{ hero_image }}') center/cover no-repeat}
+.hero::before{content:'';position:absolute;inset:0;
+background:linear-gradient(100deg,rgba(3,40,80,.82),rgba(3,105,161,.45) 60%,rgba(0,0,0,.15))}
+.hero-inner{position:relative;padding:52px 34px 34px}
+.hero h1{font-size:clamp(2rem,5.5vw,3.4rem);max-width:640px}
+.hero p{max-width:560px;font-size:1.08rem;opacity:.95}
+.search-card{position:relative;background:var(--surface);color:var(--text);border-radius:18px;
+padding:20px;margin-top:26px;box-shadow:var(--shadow)}
+.search-grid{display:grid;grid-template-columns:1fr auto 1fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
+.swap-btn{width:42px;height:46px;border-radius:12px;border:1px solid var(--border);
+background:var(--surface2);color:var(--text);cursor:pointer;font-size:1.15rem}
+@media(max-width:900px){.search-grid{grid-template-columns:1fr 1fr}
+.hero-inner{padding:34px 20px 22px}}
+@media(max-width:520px){.search-grid{grid-template-columns:1fr}}
+</style>{% endblock %}
+{% block content %}
+<section class="hero"><div class="hero-inner">
+<h1>Fly India, book in minutes.</h1>
+<p>Search real demo routes — Mumbai ⇄ Delhi, Bengaluru ⇄ Chennai, Mangaluru ⇄ Bengaluru
+and more — pick your seat on the cabin map, pay, check in online and get a boarding
+pass with a QR code.</p>
+<form class="search-card" method="GET" action="{{ url_for('search') }}">
+<div class="search-grid">
+<div><label for="from">From</label>
+<select id="from" name="from"><option value="">Anywhere</option>
+{% for c in cities %}<option value="{{ c.city }}" {% if c.city=='Mumbai' %}selected{% endif %}>{{ c.city }} ({{ c.code }})</option>{% endfor %}
+</select></div>
+<button type="button" class="swap-btn" id="swapBtn" title="Swap From and To" aria-label="Swap From and To">⇄</button>
+<div><label for="to">To</label>
+<select id="to" name="to"><option value="">Anywhere</option>
+{% for c in cities %}<option value="{{ c.city }}" {% if c.city=='Delhi' %}selected{% endif %}>{{ c.city }} ({{ c.code }})</option>{% endfor %}
+</select></div>
+<div><label for="date">Date</label>
+<input type="date" id="date" name="date" min="{{ today }}"></div>
+<div><label for="passengers">Passengers</label>
+<select id="passengers" name="passengers">
+{% for n in range(1,10) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
+<div><label for="class">Class</label>
+<select id="class" name="class"><option>Economy</option><option>Business</option></select></div>
+<button class="btn" type="submit">Search ✈</button>
+</div>
+<p class="muted" style="margin:12px 0 0">Leave the date empty to see all upcoming flights.
+Fares in ₹, taxes included.</p>
+</form>
+</div></section>
 
-  /* Background */
-  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 100% 70% at 50% 0%, #0c2a4a 0%, #0b1120 65%); pointer-events: none; }
-  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    background-image:
-      radial-gradient(1px 1px at 5% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
-      radial-gradient(1px 1px at 15% 30%, rgba(255,255,255,0.5) 0%, transparent 100%),
-      radial-gradient(1.5px 1.5px at 25% 8%, rgba(255,255,255,0.8) 0%, transparent 100%),
-      radial-gradient(1px 1px at 40% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
-      radial-gradient(1px 1px at 55% 5%, rgba(255,255,255,0.6) 0%, transparent 100%),
-      radial-gradient(1.5px 1.5px at 68% 18%, rgba(255,255,255,0.7) 0%, transparent 100%),
-      radial-gradient(1px 1px at 78% 35%, rgba(255,255,255,0.5) 0%, transparent 100%),
-      radial-gradient(1px 1px at 88% 12%, rgba(255,255,255,0.6) 0%, transparent 100%),
-      radial-gradient(1px 1px at 95% 28%, rgba(255,255,255,0.4) 0%, transparent 100%),
-      radial-gradient(1px 1px at 33% 55%, rgba(255,255,255,0.3) 0%, transparent 100%),
-      radial-gradient(1px 1px at 72% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
-      radial-gradient(1.5px 1.5px at 48% 42%, rgba(255,255,255,0.5) 0%, transparent 100%); }
-  .orb1 { position: fixed; width: 700px; height: 700px; border-radius: 50%; background: radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 70%); top: -200px; left: 50%; transform: translateX(-50%); z-index: 0; pointer-events: none; animation: pulse 8s ease-in-out infinite; }
-  .orb2 { position: fixed; width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(56,189,248,0.08) 0%, transparent 70%); bottom: -100px; left: -100px; z-index: 0; pointer-events: none; animation: pulse 10s ease-in-out infinite reverse; }
-  .orb3 { position: fixed; width: 350px; height: 350px; border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,0.06) 0%, transparent 70%); bottom: -80px; right: -80px; z-index: 0; pointer-events: none; animation: pulse 9s ease-in-out infinite; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
-
-  /* Plane animation */
-  .plane-trail { position: fixed; top: 22%; left: 0; right: 0; z-index: 0; pointer-events: none; opacity: 0; animation: trailFly 16s ease-in-out 1s infinite; }
-  @keyframes trailFly { 0%{opacity:0;transform:translateX(-150px)} 8%{opacity:1} 82%{opacity:1} 100%{opacity:0;transform:translateX(120vw)} }
-
-  /* Navbar */
-  nav { position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; border-bottom: 1px solid var(--border); background: rgba(11,17,32,0.6); backdrop-filter: blur(12px); }
-  .nav-brand { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--text); text-decoration: none; }
-  .nav-brand-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--sky), #38bdf8); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-  .nav-brand span { color: var(--accent); }
-  .nav-links { display: flex; align-items: center; gap: 10px; }
-  .btn-nav { padding: 9px 18px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
-  .btn-nav-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
-  .btn-nav-ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
-  .btn-nav-primary { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; border: none; box-shadow: 0 4px 16px rgba(14,165,233,0.3); }
-  .btn-nav-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(14,165,233,0.4); }
-  .btn-nav-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1a0f00; border: none; box-shadow: 0 4px 16px rgba(245,158,11,0.3); }
-  .btn-nav-gold:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(245,158,11,0.4); }
-
-  /* Hero */
-  .hero { position: relative; z-index: 1; text-align: center; padding: 100px 24px 80px; }
-  .hero-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(14,165,233,0.1); border: 1px solid rgba(14,165,233,0.2); border-radius: 20px; padding: 6px 16px; font-size: 13px; color: var(--accent); margin-bottom: 28px; animation: fadeUp 0.6s ease both; }
-  .hero-title { font-family: 'Syne', sans-serif; font-size: clamp(38px, 6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -2px; margin-bottom: 20px; animation: fadeUp 0.6s ease 0.1s both; }
-  .hero-title .line2 { color: var(--accent); }
-  .hero-sub { font-size: clamp(15px, 2vw, 18px); color: var(--muted); max-width: 480px; margin: 0 auto 40px; line-height: 1.6; font-weight: 300; animation: fadeUp 0.6s ease 0.2s both; }
-
-  .hero-btns { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; animation: fadeUp 0.6s ease 0.3s both; }
-  .btn-hero { display: inline-flex; align-items: center; gap: 8px; padding: 14px 28px; border-radius: 14px; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; }
-  .btn-hero-user { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; box-shadow: 0 6px 28px rgba(14,165,233,0.35); }
-  .btn-hero-user:hover { transform: translateY(-2px); box-shadow: 0 10px 36px rgba(14,165,233,0.45); }
-  .btn-hero-admin { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1a0f00; box-shadow: 0 6px 28px rgba(245,158,11,0.3); }
-  .btn-hero-admin:hover { transform: translateY(-2px); box-shadow: 0 10px 36px rgba(245,158,11,0.4); }
-
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-
-  /* Route display */
-  .route-display { display: flex; align-items: center; justify-content: center; gap: 0; margin: 60px auto 0; max-width: 600px; animation: fadeUp 0.6s ease 0.4s both; }
-  .route-city { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 24px; text-align: center; min-width: 120px; }
-  .route-code { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--accent); }
-  .route-name { font-size: 12px; color: var(--muted); margin-top: 3px; }
-  .route-middle { display: flex; flex-direction: column; align-items: center; padding: 0 16px; }
-  .route-plane { font-size: 28px; margin-bottom: 4px; }
-  .route-line { width: 80px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
-
-  /* Features */
-  .features { position: relative; z-index: 1; max-width: 900px; margin: 80px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; animation: fadeUp 0.6s ease 0.5s both; }
-  .feature-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 24px; transition: border-color 0.2s, transform 0.2s; }
-  .feature-card:hover { border-color: rgba(14,165,233,0.3); transform: translateY(-3px); }
-  .feature-icon { font-size: 28px; margin-bottom: 12px; }
-  .feature-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-  .feature-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
-
-  /* Footer */
-  footer { position: relative; z-index: 1; text-align: center; padding: 40px 24px; margin-top: 80px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
-  footer span { color: var(--accent); }
-</style>
-</head>
-<body>
-<div class="bg"></div>
-<div class="stars"></div>
-<div class="orb1"></div>
-<div class="orb2"></div>
-<div class="orb3"></div>
-
-<!-- Animated plane -->
-<svg class="plane-trail" viewBox="0 0 1440 40" height="40" xmlns="http://www.w3.org/2000/svg">
-  <path d="M0 20 Q200 5 400 20 Q600 35 800 20 Q1000 5 1200 20 Q1320 28 1440 22" stroke="rgba(56,189,248,0.2)" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>
-  <text x="1390" y="16" font-size="20" fill="rgba(255,255,255,0.7)">✈</text>
-</svg>
-
-<!-- Navbar -->
-<nav>
-  <div class="nav-brand">
-    <div class="nav-brand-icon">✈</div>
-    Sky<span>Book</span>
-  </div>
-  <div class="nav-links">
-    <a href="{{ url_for('admin_auth.login_admin') }}" class="btn-nav btn-nav-gold">⚙ Admin</a>
-    <a href="{{ url_for('user.login') }}" class="btn-nav btn-nav-ghost">Sign In</a>
-    <a href="{{ url_for('user.register') }}" class="btn-nav btn-nav-primary">Get Started →</a>
-  </div>
-</nav>
-
-<!-- Hero -->
-<div class="hero">
-  <div class="hero-badge">✈ Your next journey starts here</div>
-  <div class="hero-title">
-    Book Flights<br>
-    <span class="line2">Smarter & Faster</span>
-  </div>
-  <div class="hero-sub">Search, compare and book flights with ease. Earn loyalty points on every trip and unlock exclusive discounts.</div>
-
-  <div class="hero-btns">
-    <a href="{{ url_for('user.register') }}" class="btn-hero btn-hero-user">✈ Book as User</a>
-    <a href="{{ url_for('admin_auth.login_admin') }}" class="btn-hero btn-hero-admin">⚙ Admin Panel</a>
-  </div>
-
-  <!-- Route display -->
-  <div class="route-display">
-    <div class="route-city">
-      <div class="route-code">BOM</div>
-      <div class="route-name">Mumbai</div>
-    </div>
-    <div class="route-middle">
-      <div class="route-plane">✈</div>
-      <div class="route-line"></div>
-    </div>
-    <div class="route-city">
-      <div class="route-code">DEL</div>
-      <div class="route-name">New Delhi</div>
-    </div>
-  </div>
+<h2>Popular flights</h2>
+<div class="grid cols3">
+{% for f in popular %}
+<article class="card">
+<div class="route-line">
+<div class="airline-badge">{{ f.airline_initials }}</div>
+<div><strong>{{ f.airline }}</strong><br><span class="muted">{{ f.flight_no }} · {{ f.departure_dt|datefmt }}</span></div>
+<span class="badge {{ f.status }}" style="margin-left:auto">{{ f.status }}</span>
+</div>
+<div class="route-line" style="margin-top:14px">
+<div><div class="code">{{ f.source_code }}</div><div class="muted">{{ f.source }}<br>{{ f.departure_dt|timefmt }}</div></div>
+<div style="flex:1;text-align:center" class="muted">✈ {{ f.duration|durationfmt }}<br>{% if f.stops %}1 stop{% else %}Non-stop{% endif %}</div>
+<div style="text-align:right"><div class="code">{{ f.dest_code }}</div><div class="muted">{{ f.destination }}<br>{{ f.arrival_dt|timefmt }}</div></div>
+</div>
+<div class="route-line" style="margin-top:14px">
+<div><span class="price">{{ f.display_price|inr }}</span><br><span class="muted">{{ f.seats_left }} seats left</span></div>
+<a class="btn" style="margin-left:auto" href="{{ url_for('user.book', flight_id=f.flight_id) }}">Book</a>
+</div>
+</article>
+{% else %}
+<div class="card empty"><div class="big">✈</div>No flights available right now.</div>
+{% endfor %}
 </div>
 
-<!-- Features -->
-<div class="features">
-  <div class="feature-card">
-    <div class="feature-icon">🎫</div>
-    <div class="feature-title">Easy Booking</div>
-    <div class="feature-desc">Book your flight in seconds. Choose your seat, enter payment details and you're done.</div>
-  </div>
-  <div class="feature-card">
-    <div class="feature-icon">🏆</div>
-    <div class="feature-title">Loyalty Rewards</div>
-    <div class="feature-desc">Earn points on every booking. Unlock Silver, Gold and Platinum tiers for exclusive discounts.</div>
-  </div>
-  <div class="feature-card">
-    <div class="feature-icon">⚙</div>
-    <div class="feature-title">Admin Control</div>
-    <div class="feature-desc">Manage flights, airlines, airports and staff assignments all from one powerful dashboard.</div>
-  </div>
+<div class="grid cols3" style="margin-top:26px">
+<div class="card"><h3>🗺 Seat-map booking</h3><p class="muted">Choose exact seats on a 3–3 cabin map. Business, extra-legroom and economy zones are priced clearly before you pay.</p></div>
+<div class="card"><h3>🎫 Boarding pass + QR</h3><p class="muted">Web check-in opens your boarding pass with gate, boarding time and a real QR code for the demo gate scan.</p></div>
+<div class="card"><h3>⭐ Loyalty points</h3><p class="muted">Earn points on every booking, climb Bronze → Silver → Gold → Platinum, and redeem 50 points for 10% off.</p></div>
 </div>
-
-<!-- Footer -->
-<footer>
-  Built with ❤ by <span>SkyBook</span> — Flight Management System
-</footer>
-
-</body>
-</html>
+{% endblock %}
+{% block scripts %}<script>
+(function(){var b=document.getElementById('swapBtn');if(!b)return;
+b.addEventListener('click',function(){var f=document.getElementById('from'),
+t=document.getElementById('to'),v=f.value;f.value=t.value;t.value=v;});})();
+</script>{% endblock %}

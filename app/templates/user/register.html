@@ -1,156 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SkyBook — Register</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --sky: #0ea5e9; --night: #0b1120; --panel: #111827; --panel2: #1a2236;
-    --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38);
-    --text: #f0f4ff; --accent: #38bdf8;
-  }
-
-  body {
-    min-height: 100vh; background: var(--night);
-    font-family: 'DM Sans', sans-serif; color: var(--text);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-  }
-
-  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 80% 60% at 60% 10%, #0c2a4a 0%, #0b1120 60%); pointer-events: none; }
-  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    background-image:
-      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
-      radial-gradient(1px 1px at 30% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
-      radial-gradient(1.5px 1.5px at 50% 15%, rgba(255,255,255,0.7) 0%, transparent 100%),
-      radial-gradient(1px 1px at 70% 35%, rgba(255,255,255,0.5) 0%, transparent 100%),
-      radial-gradient(1px 1px at 85% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
-      radial-gradient(1px 1px at 20% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
-      radial-gradient(1px 1px at 60% 85%, rgba(255,255,255,0.4) 0%, transparent 100%); }
-  .orb { position: fixed; width: 500px; height: 500px; border-radius: 50%; background: radial-gradient(circle, rgba(14,165,233,0.15) 0%, transparent 70%); top: -100px; right: -80px; z-index: 0; pointer-events: none; animation: pulse 7s ease-in-out infinite; }
-  .orb2 { position: fixed; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, rgba(56,189,248,0.08) 0%, transparent 70%); bottom: -60px; left: -60px; z-index: 0; pointer-events: none; animation: pulse 9s ease-in-out infinite reverse; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-
-  /* Plane trail */
-  .plane-trail { position: fixed; top: 12%; left: 0; right: 0; z-index: 0; pointer-events: none; opacity: 0; animation: trailFly 14s ease-in-out 2s infinite; }
-  @keyframes trailFly { 0%{opacity:0;transform:translateX(-120px)} 10%{opacity:1} 80%{opacity:1} 100%{opacity:0;transform:translateX(120vw)} }
-
-  .card-wrap { position: relative; z-index: 10; width: 100%; max-width: 440px; padding: 24px; animation: fadeUp 0.7s cubic-bezier(.22,.68,0,1.2) both; }
-
-  /* Brand */
-  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
-  .brand-icon { width: 38px; height: 38px; background: linear-gradient(135deg, var(--sky), #38bdf8); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
-  .brand-name { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--text); }
-  .brand-name span { color: var(--accent); }
-
-  /* Card */
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 36px 32px; box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset; }
-  .card-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 6px; }
-  .card-sub { font-size: 14px; color: var(--muted); margin-bottom: 28px; font-weight: 300; }
-
-  /* Fields */
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .field { margin-bottom: 16px; }
-  .field label { display: block; font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.5); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
-  .input-wrap { position: relative; }
-  .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; opacity: 0.4; pointer-events: none; }
-  .field input { width: 100%; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 12px 42px; font-size: 14px; font-family: 'DM Sans', sans-serif; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s; }
-  .field input::placeholder { color: rgba(255,255,255,0.2); }
-  .field input:focus { border-color: rgba(14,165,233,0.6); box-shadow: 0 0 0 3px rgba(14,165,233,0.12); background: #1e2d45; }
-
-  /* Info note */
-  .info-note { display: flex; align-items: flex-start; gap: 8px; background: rgba(14,165,233,0.08); border: 1px solid rgba(14,165,233,0.18); border-radius: 10px; padding: 10px 12px; margin-bottom: 18px; font-size: 12px; color: rgba(56,189,248,0.8); line-height: 1.5; }
-
-  /* Divider */
-  .divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
-  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-  .divider span { font-size: 12px; color: var(--muted); }
-
-  /* Button */
-  .btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none; border-radius: 12px; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; color: #fff; cursor: pointer; letter-spacing: 0.03em; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 4px 24px rgba(14,165,233,0.3); position: relative; overflow: hidden; }
-  .btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent); opacity: 0; transition: opacity 0.2s; }
-  .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(14,165,233,0.4); }
-  .btn:hover::after { opacity: 1; }
-  .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
-
-  /* Login link */
-  .login-row { text-align: center; font-size: 14px; color: var(--muted); }
-  .login-row a { color: var(--accent); text-decoration: none; font-weight: 500; }
-  .login-row a:hover { opacity: 0.8; }
-</style>
-</head>
-<body>
-<div class="bg"></div>
-<div class="stars"></div>
-<div class="orb"></div>
-<div class="orb2"></div>
-
-<svg class="plane-trail" viewBox="0 0 1440 40" height="40" xmlns="http://www.w3.org/2000/svg">
-  <path d="M0 20 Q200 5 400 20 Q600 35 800 20 Q1000 5 1200 20 Q1320 28 1440 22" stroke="rgba(56,189,248,0.2)" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>
-  <text x="1380" y="16" font-size="18" fill="rgba(255,255,255,0.6)">✈</text>
-</svg>
-
-<div class="card-wrap">
-  <div class="brand">
-    <div class="brand-icon">✈</div>
-    <div class="brand-name">Sky<span>Book</span></div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Create Account</div>
-    <div class="card-sub">Start your journey with SkyBook today</div>
-
-    <form method="POST">
-      <!-- User ID + Username -->
-      <div class="two-col">
-        <div class="field">
-          <label>User ID</label>
-          <div class="input-wrap">
-            <span class="input-icon">#</span>
-            <input type="number" id="userid" name="userid" required placeholder="e.g. 101">
-          </div>
-        </div>
-        <div class="field">
-          <label>Username</label>
-          <div class="input-wrap">
-            <span class="input-icon">👤</span>
-            <input type="text" id="username" name="username" required placeholder="your name">
-          </div>
-        </div>
-      </div>
-
-      <div class="info-note">
-        ℹ️ User ID must be a unique number. Choose any number not already taken, e.g. 101, 202.
-      </div>
-
-      <div class="field">
-        <label>Email Address</label>
-        <div class="input-wrap">
-          <span class="input-icon">✉</span>
-          <input type="email" id="email" name="email" required placeholder="you@example.com">
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Password</label>
-        <div class="input-wrap">
-          <span class="input-icon">🔒</span>
-          <input type="password" id="password" name="password" required placeholder="Create a strong password">
-        </div>
-      </div>
-
-      <button type="submit" class="btn">
-        <div class="btn-inner"><span>Create Account</span><span>→</span></div>
-      </button>
-    </form>
-
-    <div class="divider"><span>or</span></div>
-    <div class="login-row">Already have an account? <a href="/user/login">Sign in →</a></div>
-  </div>
+{% extends 'base.html' %}
+{% block title %}Create account — SkyBook{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:20px auto">
+<h1>Create your account</h1>
+<p class="muted">Your user ID is generated automatically. Start earning loyalty points from your first booking.</p>
+<form method="POST" action="{{ url_for('user.register') }}">
+<div class="field"><label for="username">Full name / username</label>
+<input id="username" name="username" required value="{{ username }}" autocomplete="name"></div>
+<div class="field"><label for="email">Email</label>
+<input id="email" name="email" type="email" required value="{{ email }}" autocomplete="email"></div>
+<div class="field"><label for="password">Password (min 6 characters)</label>
+<input id="password" name="password" type="password" required minlength="6" autocomplete="new-password"></div>
+<div class="field"><label for="confirm_password">Confirm password</label>
+<input id="confirm_password" name="confirm_password" type="password" required minlength="6" autocomplete="new-password"></div>
+<button class="btn" type="submit" style="width:100%">Create account</button>
+</form>
+<p>Already have an account? <a href="{{ url_for('user.login') }}">Sign in →</a></p>
 </div>
-</body>
-</html>
+{% endblock %}

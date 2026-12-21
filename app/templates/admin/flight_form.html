@@ -1,0 +1,45 @@
+{# Shared add/edit flight fields. Expects: flight (dict or None), cities, airlines #}
+<div class="form-grid">
+<div class="field"><label for="source">From (source city)</label>
+<input id="source" name="source" list="cityList" required
+value="{{ flight.source if flight else '' }}" placeholder="Mumbai"></div>
+<div class="field"><label for="destination">To (destination city)</label>
+<input id="destination" name="destination" list="cityList" required
+value="{{ flight.destination if flight else '' }}" placeholder="Delhi"></div>
+<datalist id="cityList">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
+<div class="field"><label for="airline">Airline</label>
+<input id="airline" name="airline" list="airlineList" required
+value="{{ flight.airline if flight else '' }}" placeholder="IndiGo">
+<datalist id="airlineList">{% for a in airlines %}<option value="{{ a.name }}">{% endfor %}</datalist></div>
+<div class="field"><label for="flight_no">Flight number</label>
+<input id="flight_no" name="flight_no"
+value="{{ flight.flight_no if flight and flight.flight_no else '' }}" placeholder="6E-101"></div>
+<div class="field"><label for="departure">Departure</label>
+<input id="departure" name="departure" type="datetime-local" required
+value="{{ flight.departure_dt.strftime('%Y-%m-%dT%H:%M') if flight and flight.departure_dt else '' }}"></div>
+<div class="field"><label for="arrival">Arrival (blank = departure + duration)</label>
+<input id="arrival" name="arrival" type="datetime-local"
+value="{{ flight.arrival_dt.strftime('%Y-%m-%dT%H:%M') if flight and flight.arrival_dt else '' }}"></div>
+<div class="field"><label for="duration">Duration (hours, e.g. 2.17)</label>
+<input id="duration" name="duration" type="number" step="0.01" min="0.25" required
+value="{{ flight.duration if flight else '2.0' }}"></div>
+<div class="field"><label for="price">Base fare (₹)</label>
+<input id="price" name="price" type="number" step="1" min="1" required
+value="{{ flight.price|round|int if flight and flight.price else '' }}" placeholder="5499"></div>
+<div class="field"><label for="seats">Seats (multiple of 6)</label>
+<input id="seats" name="seats" type="number" step="6" min="6" required
+value="{{ flight.seats if flight else 180 }}"></div>
+<div class="field"><label for="status">Status</label>
+<select id="status" name="status">
+{% for s in ['Scheduled','Delayed','Cancelled'] %}
+<option {% if flight and flight.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+</select></div>
+<div class="field"><label for="stops">Stops</label>
+<select id="stops" name="stops">
+<option value="0" {% if not flight or not flight.stops %}selected{% endif %}>Non-stop</option>
+<option value="1" {% if flight and flight.stops %}selected{% endif %}>1 stop</option>
+</select></div>
+<div class="field"><label for="issue">Issue / note (optional)</label>
+<input id="issue" name="issue" value="{{ flight.issue if flight and flight.issue else '' }}"
+placeholder="e.g. 1 stop via Hyderabad"></div>
+</div>

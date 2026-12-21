@@ -1,188 +1,78 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SkyBook — Admin Dashboard</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { --night: #0b1120; --panel: #111827; --panel2: #1a2236; --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38); --text: #f0f4ff; --accent: #fbbf24; --gold: #f59e0b; --sky: #0ea5e9; }
-  body { min-height: 100vh; background: var(--night); font-family: 'DM Sans', sans-serif; color: var(--text); }
-  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 80% 50% at 40% 0%, #1a1200 0%, #0b1120 60%); pointer-events: none; }
-  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.5) 0%, transparent 100%), radial-gradient(1px 1px at 50% 15%, rgba(255,255,255,0.6) 0%, transparent 100%), radial-gradient(1px 1px at 80% 40%, rgba(255,255,255,0.4) 0%, transparent 100%), radial-gradient(1px 1px at 30% 75%, rgba(255,255,255,0.3) 0%, transparent 100%); }
-  .orb { position: fixed; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,0.1) 0%, transparent 70%); top: -150px; right: -100px; z-index: 0; pointer-events: none; animation: pulse 7s ease-in-out infinite; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+{% extends 'base.html' %}
+{% block title %}Admin dashboard — SkyBook{% endblock %}
+{% block content %}
+<div class="route-line" style="margin-bottom:16px">
+<div><h1 style="margin:0">Admin dashboard</h1>
+<p class="muted" style="margin:4px 0 0">Signed in as {{ session.get('admin_name','admin') }}.</p></div>
+<div class="actions" style="margin-left:auto">
+<a class="btn" href="{{ url_for('admin.add_flight_view') }}">✈ Add flight</a>
+<a class="btn secondary" href="{{ url_for('admin.analytics') }}">📊 Analytics</a>
+<a class="btn secondary" href="{{ url_for('admin.bookings') }}">🎫 Bookings</a>
+<a class="btn secondary" href="{{ url_for('admin.users') }}">👥 Users</a>
+</div></div>
 
-  /* Navbar */
-  nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: rgba(11,17,32,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 100; }
-  .nav-brand { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--text); text-decoration: none; }
-  .nav-brand-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #f59e0b, #fbbf24); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-  .nav-brand span { color: var(--accent); }
-  .nav-right { display: flex; align-items: center; gap: 12px; }
-  .nav-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); border-radius: 20px; padding: 4px 10px; font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
-  .nav-user { font-size: 14px; color: var(--muted); }
-  .nav-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #fbbf24); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #1a0f00; margin-right: 6px; }
-  .btn-logout { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 13px; color: var(--muted); text-decoration: none; transition: background 0.2s, color 0.2s; }
-  .btn-logout:hover { background: rgba(255,255,255,0.1); color: var(--text); }
-
-  .main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; position: relative; z-index: 1; }
-
-  /* Welcome */
-  .welcome { margin-bottom: 28px; animation: fadeUp 0.5s ease both; }
-  .welcome-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  .welcome-title { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
-  .welcome-title span { color: var(--accent); }
-
-  /* Quick actions */
-  .quick-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; animation: fadeUp 0.5s ease 0.1s both; }
-  .btn-action { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; }
-  .btn-primary { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1a0f00; box-shadow: 0 4px 16px rgba(245,158,11,0.3); }
-  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(245,158,11,0.4); }
-  .btn-secondary { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
-  .btn-secondary:hover { background: var(--panel2); transform: translateY(-1px); }
-  .btn-sky { background: rgba(14,165,233,0.12); border: 1px solid rgba(14,165,233,0.25); color: var(--sky); }
-  .btn-sky:hover { background: rgba(14,165,233,0.2); transform: translateY(-1px); }
-
-  /* Filter card */
-  .filter-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; animation: fadeUp 0.5s ease 0.15s both; }
-  .filter-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
-  .filter-input { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 13px; color: var(--text); outline: none; font-family: 'DM Sans', sans-serif; transition: border-color 0.2s; flex: 1; min-width: 140px; }
-  .filter-input:focus { border-color: rgba(245,158,11,0.5); }
-  .filter-input::placeholder { color: rgba(255,255,255,0.2); }
-  .btn-filter { background: linear-gradient(135deg, #f59e0b, #d97706); border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600; color: #1a0f00; cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
-  .btn-clear { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
-
-  /* Flash */
-  .flash { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; animation: fadeUp 0.4s ease both; }
-  .flash.success { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); color: #6ee7b7; }
-  .flash.error { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); color: #fca5a5; }
-
-  /* Table */
-  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; animation: fadeUp 0.5s ease 0.2s both; }
-  .section-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 600; }
-  .section-badge { font-size: 12px; color: var(--muted); background: var(--panel2); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; }
-  .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; overflow-x: auto; animation: fadeUp 0.5s ease 0.25s both; }
-  table { width: 100%; border-collapse: collapse; min-width: 800px; }
-  thead tr { border-bottom: 1px solid var(--border); background: var(--panel2); }
-  th { padding: 13px 16px; text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
-  td { padding: 14px 16px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text); }
-  tbody tr:last-child td { border-bottom: none; }
-  tbody tr:hover { background: rgba(255,255,255,0.02); }
-  .status-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; }
-  .status-active { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.25); }
-  .status-cancelled { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
-  .status-other { background: rgba(245,158,11,0.12); color: var(--accent); border: 1px solid rgba(245,158,11,0.2); }
-  .action-cell { display: flex; align-items: center; gap: 8px; }
-  .btn-assign { font-size: 12px; padding: 5px 10px; border-radius: 6px; background: rgba(14,165,233,0.12); border: 1px solid rgba(14,165,233,0.25); color: var(--sky); text-decoration: none; white-space: nowrap; transition: background 0.2s; }
-  .btn-assign:hover { background: rgba(14,165,233,0.22); }
-  .btn-delete { font-size: 12px; padding: 5px 10px; border-radius: 6px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #f87171; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.2s; }
-  .btn-delete:hover { background: rgba(239,68,68,0.2); }
-  .empty-state { text-align: center; padding: 50px 20px; color: var(--muted); }
-  .empty-icon { font-size: 36px; margin-bottom: 10px; opacity: 0.4; }
-</style>
-</head>
-<body>
-<div class="bg"></div><div class="stars"></div><div class="orb"></div>
-<div style="position:relative;z-index:1;min-height:100vh;">
-  <nav>
-    <a href="#" class="nav-brand"><div class="nav-brand-icon">✈</div>Sky<span>Book</span></a>
-    <div class="nav-right">
-      <div class="nav-badge">⚙ Admin</div>
-      <div class="nav-user"><span class="nav-avatar">{{ session['admin_name'][0].upper() }}</span>{{ session['admin_name'] }}</div>
-      <a href="{{ url_for('admin_auth.logout_admin') }}" class="btn-logout">Logout</a>
-    </div>
-  </nav>
-
-  <div class="main">
-    <div class="welcome">
-      <div class="welcome-sub">Admin Control Panel</div>
-      <div class="welcome-title">Welcome, <span>{{ session['admin_name'] }}</span></div>
-    </div>
-
-    <div class="quick-actions">
-      <a href="{{ url_for('admin.add_flight_view') }}" class="btn-action btn-primary">✈ Add Flight</a>
-      <a href="{{ url_for('admin.add_airline_view') }}" class="btn-action btn-secondary">🏢 Add Airline</a>
-      <a href="{{ url_for('admin.add_city_view') }}" class="btn-action btn-secondary">🌆 Add City</a>
-      <a href="{{ url_for('admin.add_airport_view') }}" class="btn-action btn-secondary">🛫 Add Airport</a>
-      <a href="{{ url_for('admin.view_airlines') }}" class="btn-action btn-sky">View Airlines</a>
-      <a href="{{ url_for('admin.view_cities') }}" class="btn-action btn-sky">View Cities</a>
-      <a href="{{ url_for('admin.view_airports') }}" class="btn-action btn-sky">View Airports</a>
-      <a href="{{ url_for('admin.analytics') }}" class="btn-action btn-sky">📊 Analytics</a>
-    </div>
-
-    {% if request.args.get('login') %}
-  <div id="notif" style="margin-bottom:20px;padding:12px 16px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;font-size:14px;transition:opacity 0.5s ease;">
-    👋 Welcome back, {{ session['admin_name'] }}!
-  </div>
-{% endif %}
-
-<script>
-  const notif = document.getElementById('notif');
-  if (notif) {
-    setTimeout(() => {
-      notif.style.opacity = '0';
-      setTimeout(() => notif.remove(), 500);
-    }, 3000);
-  }
-</script>
-
-    <form method="GET" action="{{ url_for('admin.admin_dashboard') }}" style="margin:0;">
-      <div class="filter-card">
-        <span class="filter-label">🔍 Filter</span>
-        <input type="text" class="filter-input" name="source" value="{{ request.args.get('source', '') }}" placeholder="Source city">
-        <input type="text" class="filter-input" name="destination" value="{{ request.args.get('destination', '') }}" placeholder="Destination city">
-        <button type="submit" class="btn-filter">Search</button>
-        <a href="{{ url_for('admin.admin_dashboard') }}" class="btn-clear">Clear</a>
-      </div>
-    </form>
-
-    <div class="section-header">
-      <div class="section-title">All Flights</div>
-      <div class="section-badge">{{ flights|length if flights else 0 }} flights</div>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Flight ID</th><th>Route</th><th>Departure</th><th>Arrival</th>
-            <th>Seats</th><th>Price</th><th>Status</th><th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% if flights %}
-            {% for flight in flights %}
-            <tr>
-              <td><strong>#{{ flight['flight_id'] }}</strong></td>
-              <td>{{ flight['source'] }} → {{ flight['destination'] }}</td>
-              <td>{{ flight['departure'] }}</td>
-              <td>{{ flight['arrival'] }}</td>
-              <td>{{ flight['seats'] }}</td>
-              <td><strong>₹{{ flight['price'] }}</strong></td>
-              <td>
-                <span class="status-badge {% if flight['status']|lower == 'active' %}status-active{% elif flight['status']|lower == 'cancelled' %}status-cancelled{% else %}status-other{% endif %}">
-                  {{ flight['status'] }}
-                </span>
-              </td>
-              <td>
-                <div class="action-cell">
-                  <a href="{{ url_for('admin.assign_staff_view', flight_id=flight['flight_id']) }}" class="btn-assign">Assign Staff</a>
-                  <form action="{{ url_for('admin.delete_flight_view', flight_id=flight['flight_id']) }}" method="POST" style="margin:0;">
-                    <button type="submit" class="btn-delete" onclick="return confirm('Delete this flight?')">Delete</button>
-                  </form>
-                </div>
-              </td>
-            </tr>
-            {% endfor %}
-          {% else %}
-            <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">✈</div><div>No flights found</div></div></td></tr>
-          {% endif %}
-        </tbody>
-      </table>
-    </div>
-  </div>
+<div class="grid cols4" style="margin-bottom:20px">
+<div class="card kpi"><div class="muted">Revenue (active bookings)</div>
+<div class="num">{{ summary.total_revenue|inr }}</div></div>
+<div class="card kpi"><div class="muted">Bookings</div>
+<div class="num">{{ summary.total_bookings }}</div>
+<span class="muted">{{ summary.cancelled_bookings }} cancelled</span></div>
+<div class="card kpi"><div class="muted">Flights / users</div>
+<div class="num">{{ summary.total_flights }} / {{ summary.total_users }}</div></div>
+<div class="card kpi"><div class="muted">Avg load factor</div>
+<div class="num">{{ summary.avg_load_factor }}%</div></div>
 </div>
-</body>
-</html>
+
+<div class="actions" style="margin-bottom:16px">
+<a class="btn small secondary" href="{{ url_for('admin.view_airlines') }}">Airlines</a>
+<a class="btn small secondary" href="{{ url_for('admin.add_airline_view') }}">+ Airline</a>
+<a class="btn small secondary" href="{{ url_for('admin.view_cities') }}">Cities</a>
+<a class="btn small secondary" href="{{ url_for('admin.add_city_view') }}">+ City</a>
+<a class="btn small secondary" href="{{ url_for('admin.view_airports') }}">Airports</a>
+<a class="btn small secondary" href="{{ url_for('admin.add_airport_view') }}">+ Airport</a>
+<a class="btn small gold" href="{{ url_for('admin.export_bookings_csv') }}">⬇ Bookings CSV</a>
+<a class="btn small gold" href="{{ url_for('admin.export_flights_csv') }}">⬇ Flights CSV</a>
+</div>
+
+<form class="card" method="GET" action="{{ url_for('admin.admin_dashboard') }}"
+style="margin-bottom:18px">
+<div class="form-grid" style="grid-template-columns:1fr 1fr auto;align-items:end">
+<div><label for="source">Filter by source (partial, any case)</label>
+<input id="source" name="source" value="{{ source }}" placeholder="e.g. mum, BOM city name…"></div>
+<div><label for="destination">Filter by destination</label>
+<input id="destination" name="destination" value="{{ destination }}" placeholder="e.g. del"></div>
+<div class="actions"><button class="btn" type="submit">Filter</button>
+<a class="btn secondary" href="{{ url_for('admin.admin_dashboard') }}">Clear</a></div>
+</div></form>
+
+<p class="muted">{{ flights|length }} flight(s)</p>
+{% if flights %}
+<div class="table-wrap"><table>
+<thead><tr><th>Flight</th><th>Route</th><th>Departure</th><th>Status</th>
+<th>Fare</th><th>Seats left</th><th>Actions</th></tr></thead>
+<tbody>
+{% for f in flights %}
+<tr>
+<td><strong>{{ f.flight_no }}</strong><br><span class="muted">{{ f.airline }}</span></td>
+<td><strong>{{ f.source_code }} → {{ f.dest_code }}</strong><br>
+<span class="muted">{{ f.source }} → {{ f.destination }}{% if f.stops %} · 1 stop{% endif %}</span></td>
+<td>{{ f.departure_dt|datefmt }}<br><span class="muted">{{ f.departure_dt|timefmt }} – {{ f.arrival_dt|timefmt }}</span></td>
+<td><span class="badge {{ f.status }}">{{ f.status }}</span></td>
+<td>{{ f.price|inr }}</td>
+<td>{{ f.seats_left }} / {{ f.capacity }}</td>
+<td><div class="actions">
+<a class="btn small secondary" href="{{ url_for('admin.edit_flight_view', flight_id=f.flight_id) }}">Edit</a>
+<a class="btn small secondary" href="{{ url_for('admin.assign_staff_view', flight_id=f.flight_id) }}">Assign staff</a>
+<form method="POST" action="{{ url_for('admin.delete_flight_view', flight_id=f.flight_id) }}"
+onsubmit="return confirm('Delete flight {{ f.flight_no }} and its bookings?');">
+<button class="btn small danger" type="submit">Delete</button></form>
+</div></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="card empty"><div class="big">✈</div><h2>No flights match</h2>
+<p>Try a shorter partial filter, or clear it to see every flight.</p>
+<a class="btn" href="{{ url_for('admin.admin_dashboard') }}">Show all flights</a></div>
+{% endif %}
+{% endblock %}

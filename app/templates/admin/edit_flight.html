@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Edit flight {{ flight.flight_no }} — SkyBook Admin{% endblock %}
+{% block content %}
+<div class="card" style="max-width:860px;margin:10px auto">
+<h1>✏ Edit flight {{ flight.flight_no }}</h1>
+<p class="muted">{{ flight.source }} ({{ flight.source_code }}) →
+{{ flight.destination }} ({{ flight.dest_code }}) ·
+{{ flight.seats_left }} of {{ flight.capacity }} seats left.</p>
+<form method="POST" action="{{ url_for('admin.edit_flight_view', flight_id=flight.flight_id) }}">
+{% include 'admin/flight_form.html' %}
+<div class="actions" style="margin-top:8px">
+<button class="btn" type="submit">Save changes</button>
+<a class="btn secondary" href="{{ url_for('admin.admin_dashboard') }}">Cancel</a>
+</div></form>
+</div>
+{% endblock %}

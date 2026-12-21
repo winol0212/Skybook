@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Bookings — SkyBook Admin{% endblock %}
+{% block content %}
+<div class="route-line" style="margin-bottom:16px">
+<h1 style="margin:0">🎫 All bookings ({{ bookings|length }})</h1>
+<div class="actions" style="margin-left:auto">
+<a class="btn gold" href="{{ url_for('admin.export_bookings_csv') }}">⬇ Export CSV</a>
+<a class="btn secondary" href="{{ url_for('admin.admin_dashboard') }}">← Dashboard</a>
+</div></div>
+{% if bookings %}
+<div class="table-wrap"><table>
+<thead><tr><th>PNR</th><th>Passenger</th><th>Flight</th><th>Route</th>
+<th>Departure</th><th>Seat</th><th>Class</th><th>Status</th><th>Fare</th></tr></thead>
+<tbody>
+{% for b in bookings %}
+<tr><td><strong>{{ b.pnr or '—' }}</strong></td>
+<td>{{ b.passenger_name or b.username }}<br><span class="muted">{{ b.email }}</span></td>
+<td><strong>{{ b.flight_no }}</strong><br><span class="muted">{{ b.airline }}</span></td>
+<td><strong>{{ b.source_code }} → {{ b.dest_code }}</strong><br>
+<span class="muted">{{ b.source }} → {{ b.destination }}</span></td>
+<td>{{ b.departure_dt|datefmt }}<br><span class="muted">{{ b.departure_dt|timefmt }}</span></td>
+<td>{{ b.seat_no }}</td><td>{{ b.class }}</td>
+<td><span class="badge {{ b.ticket_status }}">{{ b.ticket_status }}</span></td>
+<td>{{ b.cost|inr }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="card empty"><div class="big">🎫</div><h2>No bookings yet</h2></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Users — SkyBook Admin{% endblock %}
+{% block content %}
+<div class="route-line" style="margin-bottom:16px">
+<h1 style="margin:0">👥 Users ({{ users|length }})</h1>
+<a class="btn secondary" style="margin-left:auto" href="{{ url_for('admin.admin_dashboard') }}">← Dashboard</a>
+</div>
+{% if users %}
+<div class="table-wrap"><table>
+<thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Loyalty points</th>
+<th>Tier</th><th>Bookings</th></tr></thead>
+<tbody>
+{% for u in users %}
+<tr><td>{{ u.user_id }}</td><td><strong>{{ u.username }}</strong></td>
+<td>{{ u.email }}</td><td>{{ u.points }}</td>
+<td><span class="badge tier">⭐ {{ u.tier_level }}</span></td>
+<td>{{ u.bookings }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="card empty"><div class="big">👥</div><h2>No users yet</h2></div>
+{% endif %}
+{% endblock %}

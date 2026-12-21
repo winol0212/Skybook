@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Ticket {{ t.pnr }} — SkyBook{% endblock %}
+{% block extra_head %}<style>
+.pass{display:grid;grid-template-columns:1fr 240px;overflow:hidden;padding:0}
+.pass-main{padding:26px}
+.pass-stub{border-left:2px dashed var(--border);padding:26px;text-align:center;
+background:var(--surface2)}
+.pass-stub svg{width:170px;height:170px;background:#fff;border-radius:12px;padding:6px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.kv .muted{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+.kv strong{font-size:1.08rem}
+@media(max-width:760px){.pass{grid-template-columns:1fr}
+.pass-stub{border-left:none;border-top:2px dashed var(--border)}
+.kv{grid-template-columns:repeat(2,1fr)}}
+</style>{% endblock %}
+{% block content %}
+<div class="route-line" style="margin-bottom:16px">
+<div><h1 style="margin:0">{% if t.ticket_status=='Checked-in' %}Boarding pass{% else %}Booking confirmation{% endif %}</h1>
+<p class="muted" style="margin:4px 0 0">PNR <strong>{{ t.pnr }}</strong> ·
+<span class="badge {{ t.ticket_status }}">{{ t.ticket_status }}</span></p></div>
+<a class="btn secondary" style="margin-left:auto" href="{{ url_for('user.user_dashboard') }}">My Bookings</a>
+</div>
+
+<article class="card pass">
+<div class="pass-main">
+<div class="route-line">
+<div class="airline-badge">{{ t.airline_initials }}</div>
+<div><strong>{{ t.airline }} {{ t.flight_no }}</strong><br>
+<span class="muted">{{ t.class }} class · {% if t.stops %}1 stop{% else %}Non-stop{% endif %}</span></div>
+<span class="badge {{ t.status }}" style="margin-left:auto">{{ t.status }}</span>
+</div>
+<div class="route-line" style="margin-top:22px">
+<div><div class="code" style="font-size:2.2rem">{{ t.source_code }}</div>
+<div>{{ t.source }}</div><div class="muted">{{ t.departure_dt|datefmt }}<br>
+Departs {{ t.departure_dt|timefmt }}</div></div>
+<div style="flex:1;text-align:center" class="muted">— ✈ —<br>{{ t.duration|durationfmt }}</div>
+<div style="text-align:right"><div class="code" style="font-size:2.2rem">{{ t.dest_code }}</div>
+<div>{{ t.destination }}</div><div class="muted">{{ t.arrival_dt|datefmt }}<br>
+Arrives {{ t.arrival_dt|timefmt }}</div></div>
+</div>
+<div class="kv">
+<div><div class="muted">Passenger</div><strong>{{ t.passenger_name or t.username }}</strong></div>
+<div><div class="muted">Seat</div><strong>{{ t.seat_no }}</strong></div>
+<div><div class="muted">Gate</div><strong>{{ t.gate }}</strong></div>
+<div><div class="muted">Boarding</div><strong>{{ t.boarding_dt|timefmt if t.boarding_dt else '—' }}</strong></div>
+<div><div class="muted">Fare paid</div><strong>{{ t.cost|inr }}</strong>
+{% if t.discount_applied %}<br><span class="badge tier">10% discount applied</span>{% endif %}</div>
+<div><div class="muted">Loyalty</div><strong>+{{ t.points_earned or 0 }} pts</strong>
+{% if t.points_redeemed %}<br><span class="muted">−{{ t.points_redeemed }} redeemed</span>{% endif %}</div>
+</div>
+{% if t.ticket_status=='Cancelled' %}
+<p class="flash error" style="margin-top:18px">This booking was cancelled.
+{% if t.refund_amount %}Refund {{ t.refund_amount|inr }} (90% of fare) to your card in 5–7 business days.{% endif %}</p>
+{% endif %}
+</div>
+<div class="pass-stub">
+<div class="muted" style="font-weight:800;letter-spacing:.08em">SKYBOOK ✈</div>
+<p style="margin:10px 0"><strong>{{ t.source_code }} → {{ t.dest_code }}</strong><br>
+{{ t.flight_no }} · Seat {{ t.seat_no }}<br>Gate {{ t.gate }} ·
+Boarding {{ t.boarding_dt|timefmt if t.boarding_dt else '—' }}</p>
+{% if qr_svg %}{{ qr_svg|safe }}{% endif %}
+<p class="muted" style="font-size:.85rem">PNR {{ t.pnr }}<br>Scan at the gate (demo)</p>
+</div>
+</article>
+
+<div class="actions" style="margin-top:20px">
+{% if t.ticket_status=='Booked' and t.status=='Scheduled' %}
+<form method="POST" action="{{ url_for('user.checkin', ticket_id=t.ticket_id) }}">
+<button class="btn" type="submit">✅ Web check-in</button></form>
+{% if not t.discount_applied and loyalty.points>=100 %}
+<form method="POST" action="{{ url_for('user.apply_discount_view', booking_id=t.ticket_id) }}"
+onsubmit="return confirm('Use 50 loyalty points for 10% off this booking?');">
+<button class="btn gold" type="submit">Apply 10% loyalty discount</button></form>
+{% endif %}
+<form method="POST" action="{{ url_for('user.cancel_flight', ticket_id=t.ticket_id) }}"
+onsubmit="return confirm('Cancel booking {{ t.pnr }}? Refund will be 90% of {{ t.cost|inr }} and loyalty points will be adjusted.');">
+<button class="btn danger" type="submit">Cancel booking</button></form>
+{% elif t.ticket_status=='Checked-in' %}
+<span class="flash success" style="padding:10px 14px">✅ Checked in — gate {{ t.gate }},
+boarding {{ t.boarding_dt|timefmt if t.boarding_dt else '' }}. Have a great flight!</span>
+{% endif %}
+<button class="btn secondary" type="button" onclick="window.print()">🖨 Print</button>
+<a class="btn secondary" href="{{ url_for('search') }}">Book another flight</a>
+</div>
+{% endblock %}

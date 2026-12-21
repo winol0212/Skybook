@@ -1,105 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SkyBook — Add Flight</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { --night: #0b1120; --panel: #111827; --panel2: #1a2236; --border: rgba(255,255,255,0.08); --muted: rgba(255,255,255,0.38); --text: #f0f4ff; --accent: #fbbf24; --gold: #f59e0b; }
-  body { min-height: 100vh; background: var(--night); font-family: 'DM Sans', sans-serif; color: var(--text); }
-  .bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 80% 50% at 40% 0%, #1a1200 0%, #0b1120 60%); pointer-events: none; }
-  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.5) 0%, transparent 100%), radial-gradient(1px 1px at 70% 15%, rgba(255,255,255,0.6) 0%, transparent 100%), radial-gradient(1px 1px at 40% 75%, rgba(255,255,255,0.3) 0%, transparent 100%); }
-  .orb { position: fixed; width: 500px; height: 500px; border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,0.1) 0%, transparent 70%); top: -100px; left: -80px; z-index: 0; pointer-events: none; }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-
-  nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: rgba(11,17,32,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 100; }
-  .nav-brand { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--text); text-decoration: none; }
-  .nav-brand-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #f59e0b, #fbbf24); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-  .nav-brand span { color: var(--accent); }
-  .btn-back { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 13px; color: var(--muted); text-decoration: none; transition: background 0.2s; }
-  .btn-back:hover { background: rgba(255,255,255,0.1); color: var(--text); }
-
-  .main { max-width: 800px; margin: 0 auto; padding: 36px 24px; position: relative; z-index: 1; }
-  .page-header { margin-bottom: 24px; animation: fadeUp 0.5s ease both; }
-  .page-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  .page-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; }
-
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 32px; animation: fadeUp 0.5s ease 0.1s both; }
-  .section-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-  .field { margin-bottom: 16px; }
-  .field label { display: block; font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.5); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 7px; }
-  .field input { width: 100%; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-family: 'DM Sans', sans-serif; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
-  .field input::placeholder { color: rgba(255,255,255,0.2); }
-  .field input:focus { border-color: rgba(245,158,11,0.6); box-shadow: 0 0 0 3px rgba(245,158,11,0.1); background: #1e1a0a; }
-  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
-  .btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none; border-radius: 12px; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; color: #1a0f00; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 4px 20px rgba(245,158,11,0.3); margin-top: 8px; }
-  .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(245,158,11,0.4); }
-</style>
-</head>
-<body>
-<div class="bg"></div><div class="stars"></div><div class="orb"></div>
-<nav>
-  <a href="#" class="nav-brand"><div class="nav-brand-icon">✈</div>Sky<span>Book</span></a>
-  <a href="{{ url_for('admin.admin_dashboard') }}" class="btn-back">← Dashboard</a>
-</nav>
-<div class="main">
-  <div class="page-header">
-    <div class="page-sub">Admin Panel</div>
-    <div class="page-title">✈ Add New Flight</div>
-  </div>
-  <div class="card">
-    <form method="POST" action="{{ url_for('admin.add_flight_view') }}">
-      <div class="section-label">Flight Identity</div>
-      <div class="two-col">
-        <div class="field"><label>Flight ID</label><input type="number" name="flight_id" required placeholder="e.g. 101"></div>
-        <div class="field"><label>Airline</label><input type="text" name="airline" required placeholder="Airline name"></div>
-      </div>
-      <div class="two-col">
-        <div class="field"><label>Airline ID</label><input type="number" name="airline_id" required placeholder="e.g. 1"></div>
-        <div class="field"><label>Admin ID</label><input type="number" name="admin_id" required placeholder="Your admin ID"></div>
-      </div>
-
-      <div class="divider"></div>
-      <div class="section-label">Route & Schedule</div>
-      <div class="two-col">
-        <div class="field"><label>Source</label><input type="text" name="source" required placeholder="Departure city"></div>
-        <div class="field"><label>Destination</label><input type="text" name="destination" required placeholder="Arrival city"></div>
-      </div>
-      <div class="two-col">
-        <div class="field"><label>Departure Time</label><input type="datetime-local" name="departure" required></div>
-        <div class="field"><label>Arrival Time</label><input type="datetime-local" name="arrival" required></div>
-      </div>
-      <div class="two-col">
-        <div class="field"><label>Duration (hours)</label><input type="number" name="duration" step="0.01" required placeholder="e.g. 2.5"></div>
-        <div class="field"><label>City</label><input type="text" name="city" required placeholder="City"></div>
-      </div>
-
-      <div class="divider"></div>
-      <div class="section-label">Seats & Pricing</div>
-      <div class="three-col">
-        <div class="field"><label>Total Seats</label><input type="number" name="seats" required placeholder="e.g. 180"></div>
-        <div class="field"><label>Last Seat No.</label><input type="number" name="last_seat" required placeholder="e.g. 180"></div>
-        <div class="field"><label>Price (₹)</label><input type="number" name="price" step="0.01" required placeholder="e.g. 299.99"></div>
-      </div>
-      <div class="two-col">
-        <div class="field"><label>Business Seats</label><input type="number" name="bus_seats" required placeholder="e.g. 20"></div>
-        <div class="field"><label>Last Business Seat</label><input type="number" name="last_bus_seat" required placeholder="e.g. 20"></div>
-      </div>
-
-      <div class="divider"></div>
-      <div class="section-label">Status</div>
-      <div class="two-col">
-        <div class="field"><label>Status</label><input type="text" name="status" required placeholder="e.g. Active"></div>
-        <div class="field"><label>Issue (optional)</label><input type="text" name="issue" placeholder="Any known issue"></div>
-      </div>
-
-      <button type="submit" class="btn">Add Flight →</button>
-    </form>
-  </div>
+{% extends 'base.html' %}
+{% block title %}Add flight — SkyBook Admin{% endblock %}
+{% block content %}
+<div class="card" style="max-width:860px;margin:10px auto">
+<h1>✈ Add flight</h1>
+<p class="muted">Flight ID is generated automatically if left blank in the database.</p>
+<form method="POST" action="{{ url_for('admin.add_flight_view') }}">
+{% include 'admin/flight_form.html' %}
+<div class="actions" style="margin-top:8px">
+<button class="btn" type="submit">Add flight</button>
+<a class="btn secondary" href="{{ url_for('admin.admin_dashboard') }}">Cancel</a>
+</div></form>
 </div>
-</body>
-</html>
+{% endblock %}

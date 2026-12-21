@@ -1,415 +1,326 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session
-from app.models import add_flight, get_all_flights, delete_flight, assign_staff_to_flight,get_all_airlines,get_all_cities,get_all_airports;
-from config import init_db
-import matplotlib
-matplotlib.use('Agg')  # Non-interactive backend
-import matplotlib.pyplot as plt
-import io
 import base64
-from app.models import (
-    get_flight_status_counts,
-    get_bookings_per_route,
-    get_loyalty_tier_counts,
-    get_revenue_per_route,
-    get_class_booking_counts
-)
-# Create a Blueprint for Admin with the url prefix '/admin'
-admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
+import csv
+import io
+from datetime import datetime, timedelta
 
-# Admin Dashboard: Display all flights
+from flask import (Blueprint, Response, flash, redirect, render_template,
+                   request, session, url_for)
+
+from app.models import (add_airline, add_airport, add_city, add_flight,
+                        assign_staff_to_flight, delete_flight,
+                        get_admin_bookings, get_admin_users, get_all_airlines,
+                        get_all_airports, get_all_cities, get_all_flights,
+                        get_all_staff, get_analytics_summary,
+                        get_bookings_per_route, get_class_booking_counts,
+                        get_flight_by_id, get_flight_status_counts,
+                        get_loyalty_tier_counts, get_revenue_per_airline,
+                        get_revenue_per_route, update_flight)
+from config import CITY_CODES
+
+admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
+STATUSES = ('Scheduled', 'Delayed', 'Cancelled')
+
+
+@admin_bp.before_request
+def require_admin():
+    """Every admin page requires a signed-in admin."""
+    if not session.get('admin_id'):
+        flash('Please log in as admin first.', 'warning')
+        return redirect(url_for('admin_auth.login_admin'))
+
+
 @admin_bp.route('/')
 def admin_dashboard():
-    admin_id = session.get('admin_id')
-    if not admin_id:
-        flash("Please log in first.")
-        return redirect(url_for('admin_auth.login_admin'))
-    source = request.args.get('source')
-    destination = request.args.get('destination')
+    source = request.args.get('source', '')
+    destination = request.args.get('destination', '')
+    flights = get_all_flights(source or None, destination or None)
+    summary = get_analytics_summary()
+    return render_template('admin/dashboard.html', flights=flights,
+                           source=source, destination=destination, summary=summary)
 
-    # Fetch filtered flights or all flights if no filter is applied
-    flights = get_all_flights(source, destination)
-    return render_template('admin/dashboard.html', flights=flights)
+
+def _flight_form_data():
+    source = request.form.get('source', '').strip()
+    destination = request.form.get('destination', '').strip()
+    departure = request.form.get('departure', '').replace('T', ' ')
+    if len(departure) == 16:
+        departure += ':00'
+    duration = float(request.form.get('duration') or 2)
+    arrival = request.form.get('arrival', '').replace('T', ' ')
+    if len(arrival) == 16:
+        arrival += ':00'
+    if not arrival and departure:
+        dep_dt = datetime.strptime(departure, '%Y-%m-%d %H:%M:%S')
+        arrival = (dep_dt + timedelta(minutes=int(duration * 60))).strftime(
+            '%Y-%m-%d %H:%M:%S')
+    seats = int(request.form.get('seats') or 180)
+    seats = max(6, (seats // 6) * 6)
+    status = request.form.get('status', 'Scheduled')
+    if status not in STATUSES:
+        status = 'Scheduled'
+    flight_id = request.form.get('flight_id', '').strip()
+    return {
+        'flight_id': int(flight_id) if flight_id.isdigit() else None,
+        'arrival': arrival, 'departure': departure, 'destination': destination,
+        'source': source, 'airline': request.form.get('airline', '').strip(),
+        'seats': seats, 'duration': duration,
+        'price': float(request.form.get('price') or 0), 'status': status,
+        'issue': request.form.get('issue', '').strip() or None,
+        'bus_seats': 12, 'admin_id': session.get('admin_id'),
+        'airline_id': None,
+        'flight_no': request.form.get('flight_no', '').strip() or None,
+        'stops': int(request.form.get('stops') or 0),
+    }
+
+
+def _validate_flight(data):
+    if not data['source'] or not data['destination']:
+        return 'Source and destination are required.'
+    if data['source'].lower() == data['destination'].lower():
+        return 'Source and destination cannot be the same.'
+    if not data['airline'] or not data['departure'] or data['price'] <= 0:
+        return 'Airline, departure and a positive price are required.'
+    return None
 
 
 @admin_bp.route('/add_flight', methods=['GET', 'POST'])
 def add_flight_view():
     if request.method == 'POST':
         try:
-            admin_id = session.get('admin_id')
-            if not admin_id:
-                flash("Please log in first.")
-                return redirect(url_for('admin_auth.login_admin'))
-            
-            # Collect form data
-            flight_data = {
-                'flight_id': int(request.form['flight_id']),
-                'arrival': request.form['arrival'],
-                'departure': request.form['departure'],
-                'destination': request.form['destination'],
-                'source': request.form['source'],
-                'airline': request.form['airline'],
-                'seats': int(request.form['seats']),
-                'duration': float(request.form['duration']),
-                'price': float(request.form['price']),
-                'status': request.form['status'],
-                'issue': request.form.get('issue', None),  # Optional field
-                'last_seat': int(request.form['last_seat']),
-                'bus_seats': int(request.form['bus_seats']),
-                'last_bus_seat': int(request.form['last_bus_seat']),
-                'admin_id': int(request.form['admin_id']),
-                'airline_id': int(request.form['airline_id']),
-                'city': request.form['city']
-            }
-
-            # Call the function to add flight data to the database
-            add_flight(flight_data)
-            print("Form data received:", flight_data)
-
-            flash("Flight added successfully!", "success")
+            data = _flight_form_data()
+            error = _validate_flight(data)
+            if error:
+                flash(error, 'error')
+                return render_template('admin/add_flight.html', cities=sorted(CITY_CODES),
+                                       airlines=get_all_airlines(), flight=data)
+            add_flight(data)
+            flash('Flight added successfully!', 'success')
             return redirect(url_for('admin.admin_dashboard'))
-        except Exception as e:
-            flash(f"An error occurred: {e}", "danger")
-            return redirect(url_for('admin.add_flight_view'))
-    
-    # Render the add flight form for GET requests
-    return render_template('admin/add_flight.html')
+        except Exception as err:
+            flash(f'Could not add flight: {err}', 'error')
+    return render_template('admin/add_flight.html', cities=sorted(CITY_CODES),
+                           airlines=get_all_airlines(), flight=None)
 
+
+@admin_bp.route('/edit_flight/<int:flight_id>', methods=['GET', 'POST'])
+def edit_flight_view(flight_id):
+    flight = get_flight_by_id(flight_id)
+    if not flight:
+        flash('Flight not found.', 'error')
+        return redirect(url_for('admin.admin_dashboard'))
+    if request.method == 'POST':
+        try:
+            data = _flight_form_data()
+            error = _validate_flight(data)
+            if error:
+                flash(error, 'error')
+            else:
+                update_flight(flight_id, data)
+                flash(f"Flight {data['flight_no'] or flight_id} updated.", 'success')
+                return redirect(url_for('admin.admin_dashboard'))
+        except Exception as err:
+            flash(f'Could not update flight: {err}', 'error')
+        flight = get_flight_by_id(flight_id)
+    return render_template('admin/edit_flight.html', flight=flight,
+                           cities=sorted(CITY_CODES), airlines=get_all_airlines())
+
+
+@admin_bp.route('/delete_flight/<int:flight_id>', methods=['POST'])
+def delete_flight_view(flight_id):
+    try:
+        delete_flight(flight_id)
+        flash(f'Flight {flight_id} deleted.', 'success')
+    except Exception as err:
+        flash(f'Could not delete flight: {err}', 'error')
+    return redirect(url_for('admin.admin_dashboard'))
 
 
 @admin_bp.route('/assign_staff/<int:flight_id>', methods=['GET', 'POST'])
 def assign_staff_view(flight_id):
-    """
-    Assign staff to a flight based on the flight_id.
-    """
+    flight = get_flight_by_id(flight_id)
     if request.method == 'POST':
-        staff_id = int(request.form['staff_id'])
-        admin_id = session.get('admin_id')
-        if not admin_id:
-            flash("Please log in first.")
-            return redirect(url_for('admin_auth.login_admin'))
         try:
+            staff_id = int(request.form.get('staff_id'))
             assign_staff_to_flight(staff_id, flight_id)
-            flash(f"Staff with ID {staff_id} assigned to Flight {flight_id} successfully!", "success")
+            flash(f'Staff {staff_id} assigned to flight {flight_id}.', 'success')
             return redirect(url_for('admin.admin_dashboard'))
-        except Exception as e:
-            flash(f"An error occurred while assigning staff: {e}", "danger")
-            return redirect(url_for('admin.assign_staff_view', flight_id=flight_id))
+        except Exception as err:
+            flash(f'Could not assign staff: {err}', 'error')
+    return render_template('admin/assign_staff.html', flight_id=flight_id,
+                           flight=flight, staff_list=get_all_staff())
 
-    # Fetch all staff for the dropdown
-    staff_list = get_all_staff()
-    return render_template('admin/assign_staff.html', flight_id=flight_id, staff_list=staff_list)
-
-
-# Delete Flight: Allows the admin to delete a flight
-@admin_bp.route('/delete_flight/<int:flight_id>', methods=['POST'])
-def delete_flight_view(flight_id):
-    """
-    Deletes a flight from the database based on the given flight_id.
-    """
-    try:
-        admin_id = session.get('admin_id')
-        if not admin_id:
-            flash("Please log in first.")
-            return redirect(url_for('admin_auth.login_admin'))
-        delete_flight(flight_id)
-        flash(f"Flight with ID {flight_id} deleted successfully!", "success")
-    except Exception as e:
-        flash(f"An error occurred while deleting the flight: {e}", "danger")
-    return redirect(url_for('admin.admin_dashboard'))
-
-
-def get_all_staff():
-    """
-    Fetches all staff from the Staff table.
-    """
-    connection = init_db()
-    cursor = connection.cursor(dictionary=True)
-
-    try:
-        query = "SELECT * FROM Staff"
-        cursor.execute(query)
-        staff = cursor.fetchall()
-        return staff
-    finally:
-        cursor.close()
-        connection.close() 
-        
 
 @admin_bp.route('/add_airline', methods=['GET', 'POST'])
 def add_airline_view():
-    """
-    Allows the admin to add a new airline.
-    """
     if request.method == 'POST':
         try:
-            admin_id = session.get('admin_id')
-            if not admin_id:
-                flash("Please log in first.")
-                return redirect(url_for('admin_auth.login_admin'))
-
-            # Collect form data
-            airline_id = request.form['airline_id']
-            airline_name = request.form['name']
-            seats = request.form['seats']
-
-            # Add airline to the database
-            connection = init_db()
-            cursor = connection.cursor()
-            query = "INSERT INTO Airline (airline_id, name, seats) VALUES (%s, %s, %s)"
-            cursor.execute(query, (airline_id, airline_name, seats))
-            connection.commit()
-
-            flash("Airline added successfully!", "success")
-            return redirect(url_for('admin.admin_dashboard'))
-        except Exception as e:
-            flash(f"An error occurred while adding the airline: {e}", "danger")
-        finally:
-            cursor.close()
-            connection.close()
-
+            name = request.form.get('name', '').strip()
+            seats = int(request.form.get('seats') or 180)
+            if not name:
+                raise ValueError('Airline name is required.')
+            airline_id = request.form.get('airline_id', '').strip()
+            add_airline(name, seats, int(airline_id) if airline_id.isdigit() else None)
+            flash('Airline added successfully!', 'success')
+            return redirect(url_for('admin.view_airlines'))
+        except Exception as err:
+            flash(f'Could not add airline: {err}', 'error')
     return render_template('admin/add_airline.html')
+
+
+@admin_bp.route('/view_airlines')
+def view_airlines():
+    return render_template('admin/view_airlines.html', airlines=get_all_airlines())
+
 
 @admin_bp.route('/add_city', methods=['GET', 'POST'])
 def add_city_view():
-    """
-    Allows the admin to add a new city.
-    """
     if request.method == 'POST':
         try:
-            admin_id = session.get('admin_id')
-            if not admin_id:
-                flash("Please log in first.", "warning")
-                return redirect(url_for('admin_auth.login_admin'))
-
-            # Collect form data
-            city_name = request.form['city']
-
-            # Add city to the database
-            connection = init_db()
-            cursor = connection.cursor()
-            query = "INSERT INTO Cities (city) VALUES (%s)"
-            cursor.execute(query, (city_name,))
-            connection.commit()
-
-            flash("City added successfully!", "success")
-            return redirect(url_for('admin.admin_dashboard'))  # Redirect to the dashboard
-        except Exception as e:
-            flash(f"An error occurred while adding the city: {e}", "danger")
-        finally:
-            cursor.close()
-            connection.close()
-
+            city = request.form.get('city', '').strip()
+            if not city:
+                raise ValueError('City name is required.')
+            add_city(city)
+            flash('City added successfully!', 'success')
+            return redirect(url_for('admin.view_cities'))
+        except Exception as err:
+            flash(f'Could not add city: {err}', 'error')
     return render_template('admin/add_city.html')
 
+
+@admin_bp.route('/view_cities')
+def view_cities():
+    return render_template('admin/view_cities.html', cities=get_all_cities())
+
+
 @admin_bp.route('/add_airport', methods=['GET', 'POST'])
-
 def add_airport_view():
-    """
-    Allows the admin to add a new airport.
-    """
-    connection = init_db()
-    cursor = connection.cursor(dictionary=True)
-    try:
-        # Fetch all cities for the dropdown
-        cursor.execute("SELECT city FROM Cities")
-        cities = cursor.fetchall()
-    except Exception as e:
-        flash(f"Error fetching cities: {e}", "danger")
-        cities = []
-    finally:
-        cursor.close()
-        connection.close()
-
     if request.method == 'POST':
         try:
-            admin_id = session.get('admin_id')
-            if not admin_id:
-                flash("Please log in first.")
-                return redirect(url_for('admin_auth.login_admin'))
+            name = request.form.get('name', '').strip()
+            city = request.form.get('city', '').strip()
+            code = request.form.get('code', '').strip().upper()
+            if not name or not city or not code:
+                raise ValueError('Airport name, city and code are required.')
+            airport_id = request.form.get('airport_id', '').strip()
+            add_airport(name, city, request.form.get('country', 'India').strip() or 'India',
+                        code, int(airport_id) if airport_id.isdigit() else None)
+            flash('Airport added successfully!', 'success')
+            return redirect(url_for('admin.view_airports'))
+        except Exception as err:
+            flash(f'Could not add airport: {err}', 'error')
+    return render_template('admin/add_airport.html', cities=get_all_cities())
 
-            # Collect form data
-            airport_id = request.form['airport_id']
-            airport_name = request.form['name']
-            city = request.form['city']
-            country = request.form['country']
-            code = request.form['code']
-
-            # Add airport to the database
-            connection = init_db()
-            cursor = connection.cursor()
-            query = """
-                INSERT INTO Airport (airport_id, name, city, country, code) 
-                VALUES (%s, %s, %s, %s, %s)
-            """
-            cursor.execute(query, (airport_id, airport_name, city, country, code))
-            connection.commit()
-
-            flash("Airport added successfully!", "success")
-            return redirect(url_for('admin.admin_dashboard'))
-        except Exception as e:
-            flash(f"An error occurred while adding the airport: {e}", "danger")
-        finally:
-            cursor.close()
-            connection.close()
-
-    return render_template('admin/add_airport.html', cities=cities)
 
 @admin_bp.route('/view_airports')
 def view_airports():
-    """
-    Displays all airports.
-    """
-    try:
-        airports = get_all_airports()
-        return render_template('admin/view_airports.html', airports=airports)
-    except Exception as e:
-        flash(f"Error retrieving airports: {e}", "danger")
-        return redirect(url_for('admin.admin_dashboard'))
-    
-@admin_bp.route('/view_cities')
-def view_cities():
-    """
-    Displays all cities.
-    """
-    try:
-        cities = get_all_cities()
-        return render_template('admin/view_cities.html', cities=cities)
-    except Exception as e:
-        flash(f"Error retrieving cities: {e}", "danger")
-        return redirect(url_for('admin.admin_dashboard'))
-    
-
-    
-@admin_bp.route('/view_airlines')
-def view_airlines():
-    """
-    Displays all airlines.
-    """
-    try:
-        airlines = get_all_airlines()
-        return render_template('admin/view_airlines.html', airlines=airlines)
-    except Exception as e:
-        flash(f"Error retrieving airlines: {e}", "danger")
-        return redirect(url_for('admin.admin_dashboard'))
+    return render_template('admin/view_airports.html', airports=get_all_airports())
 
 
-def make_chart(fig):
-    """Convert matplotlib figure to base64 string for HTML embedding"""
-    buf = io.BytesIO()
-    fig.savefig(buf, format='png', bbox_inches='tight',
-                facecolor='#111827', edgecolor='none', dpi=120)
-    buf.seek(0)
-    img_base64 = base64.b64encode(buf.read()).decode('utf-8')
-    plt.close(fig)
-    return img_base64
+@admin_bp.route('/bookings')
+def bookings():
+    return render_template('admin/bookings.html', bookings=get_admin_bookings())
+
+
+@admin_bp.route('/users')
+def users():
+    return render_template('admin/users.html', users=get_admin_users())
+
+
+def _csv_response(filename, header, rows):
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(header)
+    writer.writerows(rows)
+    return Response(buf.getvalue(), mimetype='text/csv', headers={
+        'Content-Disposition': f'attachment; filename={filename}'})
+
+
+@admin_bp.route('/export/bookings.csv')
+def export_bookings_csv():
+    rows = [[b['ticket_id'], b['pnr'], b['passenger_name'] or b['username'],
+             b['email'], b['flight_no'], b['airline'],
+             f"{b['source']} ({b['source_code']})",
+             f"{b['destination']} ({b['dest_code']})",
+             b['departure_dt'].strftime('%Y-%m-%d %H:%M') if b['departure_dt'] else '',
+             b['seat_no'], b['class'], b['ticket_status'], f"{b['cost']:.2f}"]
+            for b in get_admin_bookings()]
+    return _csv_response('skybook_bookings.csv',
+                         ['Ticket', 'PNR', 'Passenger', 'Email', 'Flight', 'Airline',
+                          'From', 'To', 'Departure', 'Seat', 'Class', 'Status', 'Fare INR'],
+                         rows)
+
+
+@admin_bp.route('/export/flights.csv')
+def export_flights_csv():
+    rows = [[f['flight_id'], f['flight_no'], f['airline'],
+             f"{f['source']} ({f['source_code']})",
+             f"{f['destination']} ({f['dest_code']})",
+             f['departure_dt'].strftime('%Y-%m-%d %H:%M') if f['departure_dt'] else '',
+             f['status'], f['capacity'], f['occupied_count'], f['seats_left'],
+             f"{f['price']:.2f}"] for f in get_all_flights()]
+    return _csv_response('skybook_flights.csv',
+                         ['ID', 'Flight', 'Airline', 'From', 'To', 'Departure', 'Status',
+                          'Capacity', 'Occupied', 'Seats left', 'Base fare INR'], rows)
+
+
+def _chart(kind, labels, values, title, fmt=None):
+    """Matplotlib chart as base64 PNG; returns None if no data / on error so
+    the page still renders with its tables."""
+    if not labels or not any(values):
+        return None
+    try:
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        colors = ['#0ea5e9', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6',
+                  '#ec4899', '#14b8a6', '#f97316']
+        if kind == 'pie':
+            fig, ax = plt.subplots(figsize=(5, 4))
+            ax.pie(values, labels=labels, autopct='%1.1f%%', startangle=90,
+                   colors=colors[:len(values)],
+                   textprops={'fontsize': 10},
+                   wedgeprops={'linewidth': 2, 'edgecolor': 'white'})
+        else:
+            fig, ax = plt.subplots(figsize=(6.5, 4))
+            bars = ax.barh(labels, values, color=colors[0])
+            ax.bar_label(bars, fmt=fmt or '%d', padding=4, fontsize=9)
+            ax.invert_yaxis()
+            ax.spines[['top', 'right']].set_visible(False)
+        ax.set_title(title, fontsize=12, fontweight='bold')
+        fig.tight_layout()
+        buf = io.BytesIO()
+        fig.savefig(buf, format='png', bbox_inches='tight', dpi=110)
+        plt.close(fig)
+        return base64.b64encode(buf.getvalue()).decode('utf-8')
+    except Exception:
+        return None
 
 
 @admin_bp.route('/analytics')
 def analytics():
-    charts = {}
-
-    # ── Chart 1: Flight Status Pie Chart ──
-    data = get_flight_status_counts()
-    if data:
-        labels = [d['status'] for d in data]
-        sizes  = [d['count']  for d in data]
-        colors = ['#0ea5e9','#f59e0b','#10b981','#ef4444','#8b5cf6']
-        fig, ax = plt.subplots(figsize=(5, 4), facecolor='#111827')
-        wedges, texts, autotexts = ax.pie(
-            sizes, labels=labels, autopct='%1.1f%%',
-            colors=colors[:len(sizes)], startangle=140,
-            textprops={'color': '#f0f4ff', 'fontsize': 11},
-            wedgeprops={'linewidth': 2, 'edgecolor': '#111827'}
-        )
-        for at in autotexts:
-            at.set_color('#ffffff')
-            at.set_fontsize(10)
-        ax.set_title('Flight Status Distribution', color='#f0f4ff',
-                     fontsize=13, fontweight='bold', pad=16)
-        charts['flight_status'] = make_chart(fig)
-
-    # ── Chart 2: Top Routes Bar Chart ──
-    data = get_bookings_per_route()
-    if data:
-        routes   = [d['route']    for d in data]
-        bookings = [d['bookings'] for d in data]
-        fig, ax = plt.subplots(figsize=(6, 4), facecolor='#111827')
-        ax.set_facecolor('#1a2236')
-        bars = ax.barh(routes, bookings, color='#0ea5e9',
-                       edgecolor='#0284c7', linewidth=0.8)
-        ax.bar_label(bars, fmt='%d', padding=4,
-                     color='#38bdf8', fontsize=10)
-        ax.set_xlabel('Number of Bookings', color='#94a3b8', fontsize=10)
-        ax.set_title('Top 5 Most Booked Routes', color='#f0f4ff',
-                     fontsize=13, fontweight='bold', pad=12)
-        ax.tick_params(colors='#94a3b8')
-        ax.spines[:].set_color('#1e293b')
-        for spine in ax.spines.values():
-            spine.set_color('#1e293b')
-        fig.tight_layout()
-        charts['top_routes'] = make_chart(fig)
-
-    # ── Chart 3: Loyalty Tier Pie Chart ──
-    data = get_loyalty_tier_counts()
-    if data:
-        labels = [d['tier_level'] for d in data]
-        sizes  = [d['count']      for d in data]
-        colors = ['#f59e0b','#94a3b8','#fbbf24','#0ea5e9']
-        fig, ax = plt.subplots(figsize=(5, 4), facecolor='#111827')
-        wedges, texts, autotexts = ax.pie(
-            sizes, labels=labels, autopct='%1.1f%%',
-            colors=colors[:len(sizes)], startangle=90,
-            textprops={'color': '#f0f4ff', 'fontsize': 11},
-            wedgeprops={'linewidth': 2, 'edgecolor': '#111827'}
-        )
-        for at in autotexts:
-            at.set_color('#ffffff')
-            at.set_fontsize(10)
-        ax.set_title('Loyalty Tier Distribution', color='#f0f4ff',
-                     fontsize=13, fontweight='bold', pad=16)
-        charts['loyalty_tiers'] = make_chart(fig)
-
-    # ── Chart 4: Revenue per Route Bar Chart ──
-    data = get_revenue_per_route()
-    if data:
-        routes  = [d['route']   for d in data]
-        revenue = [d['revenue'] for d in data]
-        fig, ax = plt.subplots(figsize=(6, 4), facecolor='#111827')
-        ax.set_facecolor('#1a2236')
-        bars = ax.barh(routes, revenue, color='#f59e0b',
-                       edgecolor='#d97706', linewidth=0.8)
-        ax.bar_label(bars, fmt='₹%.0f', padding=4,
-                     color='#fbbf24', fontsize=10)
-        ax.set_xlabel('Total Revenue (₹)', color='#94a3b8', fontsize=10)
-        ax.set_title('Revenue by Route', color='#f0f4ff',
-                     fontsize=13, fontweight='bold', pad=12)
-        ax.tick_params(colors='#94a3b8')
-        for spine in ax.spines.values():
-            spine.set_color('#1e293b')
-        fig.tight_layout()
-        charts['revenue'] = make_chart(fig)
-
-    # ── Chart 5: Economy vs Business Pie Chart ──
-    data = get_class_booking_counts()
-    if data:
-        labels = [d['class']  for d in data]
-        sizes  = [d['count']  for d in data]
-        colors = ['#0ea5e9','#f59e0b']
-        fig, ax = plt.subplots(figsize=(5, 4), facecolor='#111827')
-        wedges, texts, autotexts = ax.pie(
-            sizes, labels=labels, autopct='%1.1f%%',
-            colors=colors[:len(sizes)], startangle=90,
-            textprops={'color': '#f0f4ff', 'fontsize': 11},
-            wedgeprops={'linewidth': 2, 'edgecolor': '#111827'}
-        )
-        for at in autotexts:
-            at.set_color('#ffffff')
-            at.set_fontsize(10)
-        ax.set_title('Economy vs Business Bookings', color='#f0f4ff',
-                     fontsize=13, fontweight='bold', pad=16)
-        charts['booking_class'] = make_chart(fig)
-
-    return render_template('admin/analytics.html', charts=charts)
-
-        
-        
+    status = get_flight_status_counts()
+    routes = get_bookings_per_route()
+    tiers = get_loyalty_tier_counts()
+    revenue_routes = get_revenue_per_route()
+    revenue_airlines = get_revenue_per_airline()
+    classes = get_class_booking_counts()
+    charts = {
+        'flight_status': _chart('pie', [d['status'] for d in status],
+                                [d['count'] for d in status], 'Flight Status'),
+        'top_routes': _chart('bar', [d['route'] for d in routes],
+                             [d['bookings'] for d in routes], 'Bookings by Route'),
+        'loyalty_tiers': _chart('pie', [d['tier_level'] for d in tiers],
+                                [d['count'] for d in tiers], 'Loyalty Tiers'),
+        'revenue': _chart('bar', [d['route'] for d in revenue_routes],
+                          [d['revenue'] for d in revenue_routes],
+                          'Revenue by Route (₹)', fmt='₹%.0f'),
+        'revenue_airline': _chart('bar', [d['airline'] for d in revenue_airlines],
+                                  [d['revenue'] for d in revenue_airlines],
+                                  'Revenue by Airline (₹)', fmt='₹%.0f'),
+        'booking_class': _chart('pie', [d['class'] for d in classes],
+                                [d['count'] for d in classes], 'Economy vs Business'),
+    }
+    return render_template('admin/analytics.html', charts=charts,
+                           summary=get_analytics_summary(),
+                           revenue_routes=revenue_routes,
+                           revenue_airlines=revenue_airlines)

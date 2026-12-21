@@ -31,62 +31,42 @@ The application follows the MVC (Model-View-Controller) architecture using Flask
 ## Features
 
 ### User Features
-- **User Registration & Authentication**
-  - Secure user account creation
-  - Email-based login system
-  - Session management
-
-- **Profile Management**
-  - Create and update passenger profile with personal information
-  - Manage contact details and date of birth
-  - Profile verification before flight booking
-
-- **Flight Booking**
-  - Search available flights
-  - View detailed flight information
-  - Book flights with seat selection
-  - Multiple class options (Business, Economy)
-  - Apply loyalty discounts
-
-- **Booking Management**
-  - View booked flights
-  - Cancel bookings
-  - View booking history and loyalty points
-  - Access ticket information
-
-- **Account Security**
-  - Change password functionality
-  - Session-based authentication
+- **Flight search** — From/To (with swap), date, passengers and class, with
+  result cards showing airline, times, duration, ₹ fare and seats left;
+  sort by price/time/duration and filter by airline, non-stop and max price.
+  Indian route network: BOM–DEL, BLR–MAA, IXE–BLR, DEL–HYD and more,
+  with realistic ₹ fares and dates that auto-shift into the near future.
+- **Seat-map booking** — visual 3–3 cabin grid with occupied seats disabled,
+  Business (rows 1–2) and extra-legroom (rows 3–5, +₹499) zone pricing, and
+  full server-side validation (no double-booking, capacity, flight status).
+- **Payments (demo)** — card number (Luhn), expiry and CVV are validated;
+  invalid/expired cards show an error and create **no** ticket. Only the
+  card's last 4 digits are stored.
+- **Ticket, boarding pass & web check-in** — booking confirmation with PNR,
+  a boarding pass with a real QR code (server-side `qrcode` SVG), gate and
+  boarding time; check in online (Booked → Checked-in).
+- **Cancel & refund** — POST with confirmation, 90% refund shown, loyalty
+  points earned are reversed and redeemed points restored.
+- **Loyalty programme** — points on every booking; tiers always derived from
+  points (Bronze <500, Silver 500+, Gold 1000+, Platinum 1500+); 50 points
+  (with 100+) buys 10% off, once per booking, owner only.
+- **Accounts** — registration with auto-generated user ID, hashed passwords
+  (Werkzeug; seeded demo passwords migrate to hashes on first login), and a
+  forgot-password flow that requires a 6-digit reset code with expiry
+  (shown on screen in demo mode, clearly labelled — no silent takeover).
 
 ### Admin Features
-- **Flight Management**
-  - Add new flights with complete details
-  - View all flights with filtering options
-  - Delete flights
-  - Filter flights by source and destination
-  - Manage flight status and availability
-
-- **Airline Management**
-  - View all registered airlines
-  - Add new airlines
-  - Manage airline information
-
-- **Airport Management**
-  - View available airports
-  - Add new airports with location details
-
-- **City Management**
-  - Manage city database
-  - Add new cities
-
-- **Staff Management**
-  - Assign staff to flights
-  - Manage staff-flight assignments
-
-- **Admin Authentication**
-  - Secure admin login
-  - Admin registration
-  - Session-based admin access
+- **Guarded admin area** — every admin page requires sign-in; public admin
+  self-registration is disabled (seeded admins only).
+- **Flights** — add, edit and delete flights; partial, case-insensitive
+  source/destination filtering; assign staff.
+- **Analytics** — revenue, bookings by route and airline, load factor,
+  flight-status / loyalty-tier / class charts (portable SQL, works on both
+  SQLite demo and MySQL), plus bookings and users tables.
+- **CSV export** — download bookings and flights as CSV.
+- **Airlines, cities, airports** — add and view reference data.
+- **Responsive, dark-mode UI** — works at 390px with scrollable tables,
+  styled flash messages on every page, and a hero flight photo.
 
 ## Technology Stack
 
@@ -232,7 +212,7 @@ python run.py
 
 ### Admin Auth Routes (`/admin_auth`)
 - `GET/POST /admin_auth/login_admin` - Admin login
-- `GET/POST /admin_auth/register_admin` - Admin registration
+- `GET/POST /admin/auth/register` - Disabled (seeded admins only)
 - `GET /admin_auth/logout_admin` - Admin logout
 
 ## Database Schema
@@ -363,7 +343,7 @@ python run.py
 - Password hashing and encryption
 - Email verification for registration
 - Payment gateway integration
-- Advanced seat selection interface
+- (Implemented) Seat-map selection, QR boarding pass, web check-in
 - Email notifications for bookings
 - Mobile application
 - Flight rating and review system
@@ -415,6 +395,11 @@ gunicorn wsgi:app
 
 Demo logins: user `alice@example.com` / `pass123`,
 admin `alice@example.com` / `password123`.
+Both login pages have a one-tap demo autofill button.
+Try booking with the demo card `4111 1111 1111 1111`, any future expiry
+(MM/YY) and any 3-digit CVV. The demo database is reseeded/refreshed
+automatically (Indian routes, near-future dates) and schema migrations are
+idempotent, so redeploys are safe.
 
 To use MySQL instead, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`
 and `DB_NAME` environment variables.

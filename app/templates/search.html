@@ -1,91 +1,106 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flight Search</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f9;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-        }
+{% extends 'base.html' %}
+{% block title %}Search flights — SkyBook{% endblock %}
+{% block extra_head %}<style>
+.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}
+.flight-card{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center}
+@media(max-width:900px){.filters{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.filters{grid-template-columns:1fr}
+.flight-card{grid-template-columns:1fr}}
+</style>{% endblock %}
+{% block content %}
+<h1>Search flights</h1>
+<form class="card" method="GET" action="{{ url_for('search') }}" style="margin-bottom:20px">
+<div class="filters">
+<div><label for="from">From</label><select id="from" name="from">
+<option value="">Anywhere</option>
+{% for c in cities %}<option value="{{ c.city }}" {% if criteria.source==c.city %}selected{% endif %}>{{ c.city }} ({{ c.code }})</option>{% endfor %}
+</select></div>
+<div><label for="to">To</label><select id="to" name="to">
+<option value="">Anywhere</option>
+{% for c in cities %}<option value="{{ c.city }}" {% if criteria.destination==c.city %}selected{% endif %}>{{ c.city }} ({{ c.code }})</option>{% endfor %}
+</select></div>
+<div><label for="date">Date</label>
+<input type="date" id="date" name="date" min="{{ today }}" value="{{ criteria.date }}"></div>
+<div><label for="passengers">Passengers</label><select id="passengers" name="passengers">
+{% for n in range(1,10) %}<option value="{{ n }}" {% if criteria.passengers==n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+</select></div>
+<div><label for="class">Class</label><select id="class" name="class">
+<option {% if criteria.class=='Economy' %}selected{% endif %}>Economy</option>
+<option {% if criteria.class=='Business' %}selected{% endif %}>Business</option></select></div>
+<div><label for="airline">Airline</label><select id="airline" name="airline">
+<option value="">All airlines</option>
+{% for a in airlines %}<option value="{{ a }}" {% if criteria.airline==a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+</select></div>
+<div><label for="max_price">Max price (₹)</label>
+<input type="number" id="max_price" name="max_price" min="0" step="100"
+value="{{ criteria.max_price or '' }}" placeholder="No limit"></div>
+<div><label for="sort">Sort by</label><select id="sort" name="sort">
+<option value="price" {% if criteria.sort=='price' %}selected{% endif %}>Lowest price</option>
+<option value="time" {% if criteria.sort=='time' %}selected{% endif %}>Earliest departure</option>
+<option value="duration" {% if criteria.sort=='duration' %}selected{% endif %}>Shortest duration</option>
+</select></div>
+<label style="display:flex;gap:8px;align-items:center;font-weight:600">
+<input type="checkbox" name="non_stop" value="1" style="width:auto"
+{% if criteria.non_stop %}checked{% endif %}> Non-stop only</label>
+<div class="actions">
+<button type="button" class="btn secondary" id="swapBtn">⇄ Swap</button>
+<button class="btn" type="submit">Search</button>
+<a class="btn secondary" href="{{ url_for('search') }}">Clear</a>
+</div>
+</div>
+</form>
 
-        form {
-            background: #fff;
-            padding: 20px 30px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            width: 100%;
-            max-width: 400px;
-        }
+<p class="muted"><strong>{{ flights|length }}</strong> flight(s) found
+{% if criteria.source or criteria.destination %}
+for {{ criteria.source or 'anywhere' }} → {{ criteria.destination or 'anywhere' }}{% endif %}
+{% if criteria.date %} on {{ criteria.date }}{% endif %}
+· {{ criteria.passengers }} passenger(s) · {{ criteria.class }}</p>
 
-        h2 {
-            text-align: center;
-            color: #333;
-            margin-bottom: 20px;
-        }
-
-        label {
-            font-weight: bold;
-            display: block;
-            margin-bottom: 5px;
-            color: #555;
-        }
-
-        input[type="text"],
-        input[type="date"] {
-            width: 100%;
-            padding: 10px;
-            font-size: 14px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            box-sizing: border-box;
-            margin-bottom: 15px;
-        }
-
-        input:focus {
-            border-color: #007bff;
-            outline: none;
-        }
-
-        button {
-            width: 100%;
-            padding: 10px;
-            font-size: 16px;
-            font-weight: bold;
-            background-color: #007bff;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            transition: background-color 0.3s ease;
-        }
-
-        button:hover {
-            background-color: #0056b3;
-        }
-    </style>
-</head>
-<body>
-    <form method="POST" action="{{ url_for('search') }}">
-        <h2>Search Flights</h2>
-
-        <label for="source">Source:</label>
-        <input type="text" id="source" name="source" placeholder="Enter source city" required>
-
-        <label for="destination">Destination:</label>
-        <input type="text" id="destination" name="destination" placeholder="Enter destination city" required>
-
-        <label for="travel_date">Travel Date:</label>
-        <input type="date" id="travel_date" name="travel_date" required>
-
-        <button type="submit">Search</button>
-    </form>
-</body>
-</html>
+<div class="grid">
+{% for f in flights %}
+<article class="card flight-card">
+<div class="route-line">
+<div class="airline-badge">{{ f.airline_initials }}</div>
+<div><strong>{{ f.airline }}</strong><br>
+<span class="muted">{{ f.flight_no }}</span><br>
+<span class="badge {{ f.status }}">{{ f.status }}</span></div>
+</div>
+<div>
+<div class="route-line">
+<div><div class="code">{{ f.departure_dt|timefmt }}</div>
+<div class="muted">{{ f.source }} ({{ f.source_code }})<br>{{ f.departure_dt|datefmt }}</div></div>
+<div style="flex:1;text-align:center;min-width:90px" class="muted">
+— ✈ —<br>{{ f.duration|durationfmt }}<br>
+{% if f.stops %}1 stop{% if f.issue %} · {{ f.issue }}{% endif %}{% else %}Non-stop{% endif %}</div>
+<div style="text-align:right"><div class="code">{{ f.arrival_dt|timefmt }}</div>
+<div class="muted">{{ f.destination }} ({{ f.dest_code }})<br>{{ f.arrival_dt|datefmt }}</div></div>
+</div>
+{% if f.status=='Delayed' and f.issue %}<p class="muted" style="margin:8px 0 0">⚠ {{ f.issue }}</p>{% endif %}
+</div>
+<div style="text-align:right">
+<div class="price">{{ f.display_price|inr }}</div>
+<div class="muted">per person · {{ criteria.class }}<br>{{ f.seats_left }} seats left</div>
+{% if f.bookable %}
+<a class="btn" style="margin-top:10px"
+href="{{ url_for('user.book', flight_id=f.flight_id, passengers=criteria.passengers, class=criteria.class) }}">
+Select seats →</a>
+{% else %}
+<button class="btn" style="margin-top:10px" disabled>
+{% if f.status!='Scheduled' %}Not bookable{% else %}Sold out{% endif %}</button>
+{% endif %}
+</div>
+</article>
+{% else %}
+<div class="card empty"><div class="big">🔍</div>
+<h2>No flights match your search</h2>
+<p>Try a different date (leave it empty to see all upcoming flights),
+another route, or clear the price/airline filters.</p>
+<a class="btn" href="{{ url_for('search') }}">Show all flights</a></div>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>
+(function(){var b=document.getElementById('swapBtn');if(!b)return;
+b.addEventListener('click',function(){var f=document.getElementById('from'),
+t=document.getElementById('to'),v=f.value;f.value=t.value;t.value=v;});})();
+</script>{% endblock %}
