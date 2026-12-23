@@ -12,6 +12,13 @@ missing columns, backfills PNR/status/airport codes, recomputes loyalty
 tiers from points, refreshes stale demo flight dates into the near future
 and converts a persisted old (non-Indian) seed to the Indian route network.
 Safe to run repeatedly; never raises.
+
+SQLite remains PRIMARY in demo mode. If NEON_DATABASE_URL (or
+BACKUP_DATABASE_URL) is set, backup.py keeps a snapshot of the SQLite
+file in Neon (Postgres) and restores it on boot only when the local file
+is missing/empty, before seeding. In MySQL mode the Neon backup is
+skipped (MySQL is already external). Without the env var, behaviour is
+unchanged.
 """
 import os
 import re
@@ -154,6 +161,14 @@ class _Connection:
 
     def commit(self):
         self._conn.commit()
+        # Debounced background Neon snapshot after writes (SQLite mode
+        # only, and only when NEON_DATABASE_URL is set). Never blocks or
+        # fails the request; see backup.py.
+        try:
+            import backup
+            backup.schedule_backup(reason='write')
+        except Exception:
+            pass
 
     def rollback(self):
         self._conn.rollback()
@@ -325,9 +340,19 @@ def init_db():
         conn = mysql.connector.connect(**DB_CONFIG)
         _ensure_schema(conn)
         return conn
-    fresh = not os.path.exists(SQLITE_PATH)
+    # Restore from Neon first (missing/empty local DB only, never
+    # overwrites existing data), so seeding cannot clobber a restore.
+    # No-op when NEON_DATABASE_URL is unset. Never raises.
+    try:
+        import backup
+        backup.restore_on_boot()
+    except Exception:
+        pass
     raw = sqlite3.connect(SQLITE_PATH, timeout=10)
-    if fresh:
+    has_tables = raw.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
+    ).fetchone()[0]
+    if not has_tables:
         _seed_sqlite(raw)
     conn = _Connection(raw)
     _ensure_schema(conn)

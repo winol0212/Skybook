@@ -403,3 +403,63 @@ idempotent, so redeploys are safe.
 
 To use MySQL instead, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`
 and `DB_NAME` environment variables.
+
+## SQLite primary + Neon backup
+
+In demo/default mode **SQLite is the primary database**: all reads and
+writes go to the local SQLite file (`skybook_demo.db`, or `SQLITE_PATH`),
+seeded from `flightbooking.sql` exactly as before. Optionally, a snapshot
+of that file can be backed up to [Neon](https://neon.tech/) (Postgres) so
+demo data — bookings, registered users, admin edits — survives a restart
+or redeploy on hosts with an ephemeral disk (such as Render's free tier).
+Neon is **backup only**; the app never reads live data from it.
+
+### Enable it (Render)
+
+1. Create a free Neon project/database and copy its connection string
+   (it looks like `postgresql://user:password@host/dbname?sslmode=require`).
+2. On Render: open the SkyBook service → **Environment** → **Add
+   Environment Variable** → key `NEON_DATABASE_URL`, value = the Neon
+   connection string → **Save Changes** (Render redeploys automatically).
+   `BACKUP_DATABASE_URL` is accepted as an alias.
+3. After the redeploy, sign in as admin and open `/admin/backup/status`
+   to confirm, or trigger a snapshot immediately with
+   `POST /admin/backup/neon` (admin login required). Locally:
+   `python -m backup status` / `python -m backup backup`.
+
+No credentials are stored in the code; the connection string is read only
+from the environment. Until `NEON_DATABASE_URL` is set, nothing changes:
+the app runs on SQLite alone, exactly as before.
+
+### How it works
+
+- **Restore on boot:** if the local SQLite file is missing or empty and a
+  Neon snapshot exists, it is restored *before* seeding, so the demo seed
+  never overwrites restored data. A local database that already has data
+  is never overwritten.
+- **Backup after writes:** each commit schedules a debounced background
+  snapshot (default 5 s, `BACKUP_DEBOUNCE_SECONDS` to change). It runs in
+  a daemon thread, is coalesced across bursts of writes, skips unchanged
+  snapshots, keeps the last 5, and never blocks or fails a request — a
+  Neon/network error is only logged.
+- Snapshots are a consistent copy of the SQLite file (SQLite online
+  backup API) stored as one `BYTEA` blob in the `skybook_sqlite_backup`
+  table with timestamp, SHA-256 checksum and size; the checksum and
+  SQLite integrity are verified before any restore.
+- **MySQL mode:** if `DB_HOST` is set, the Neon backup is skipped —
+  MySQL is already an external, persistent database and there is no local
+  SQLite file to snapshot.
+
+### Limitations
+
+- This is a periodic snapshot, not real-time replication: writes made in
+  the last few seconds before a crash/restart (inside the debounce
+  window) may not be in the latest snapshot.
+- One app instance is assumed. Running multiple instances against the
+  same Neon backup table could overwrite each other's snapshots.
+- The whole database file is uploaded per snapshot, so it suits a small
+  demo database, not a large production one. For production scale, use
+  MySQL/Postgres as the primary database instead.
+- Restoring only happens into a missing/empty local database; to force a
+  restore locally use `python -m backup restore --force` (this overwrites
+  the local file, so use it deliberately).

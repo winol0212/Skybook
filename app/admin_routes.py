@@ -3,8 +3,8 @@ import csv
 import io
 from datetime import datetime, timedelta
 
-from flask import (Blueprint, Response, flash, redirect, render_template,
-                   request, session, url_for)
+from flask import (Blueprint, Response, flash, jsonify, redirect,
+                   render_template, request, session, url_for)
 
 from app.models import (add_airline, add_airport, add_city, add_flight,
                         assign_staff_to_flight, delete_flight,
@@ -324,3 +324,21 @@ def analytics():
                            summary=get_analytics_summary(),
                            revenue_routes=revenue_routes,
                            revenue_airlines=revenue_airlines)
+
+
+@admin_bp.route('/backup/status')
+def backup_status():
+    """Admin-only Neon backup status (SQLite stays primary). The
+    admin_bp before_request guard requires a signed-in admin."""
+    import backup
+    return jsonify(backup.backup_status())
+
+
+@admin_bp.route('/backup/neon', methods=['POST'])
+def backup_neon_now():
+    """Admin-only manual snapshot of the SQLite DB to Neon backup.
+    Never fails the request: backup errors are reported, not raised."""
+    import backup
+    result = backup.backup_now(reason='admin-manual')
+    flash(result['message'], 'success' if result.get('ok') else 'warning')
+    return redirect(url_for('admin.admin_dashboard'))
