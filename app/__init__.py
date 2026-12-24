@@ -1,5 +1,5 @@
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 
 from flask import Flask, render_template, request
 
@@ -7,6 +7,7 @@ from app.admin_routes import admin_bp
 from app.adminAuth_Routes import admin_auth_bp
 from app.models import get_airline_names, get_cities, search_flights
 from app.user_routes import user_bp
+from config import today_ist
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-only-change-me')
@@ -52,8 +53,8 @@ def landing_page():
     popular = search_flights(sort='price')[:6]
     return render_template(
         'landing_page.html', cities=get_cities(), popular=popular,
-        hero_image=HERO_IMAGE, today=date.today().isoformat(),
-        default_date=(date.today() + timedelta(days=1)).isoformat())
+        hero_image=HERO_IMAGE, today=today_ist().isoformat(),
+        default_date=(today_ist() + timedelta(days=1)).isoformat())
 
 
 @app.route('/search')
@@ -86,7 +87,7 @@ def search():
         max_price=max_price)
     return render_template('search.html', flights=flights, criteria=criteria,
                            cities=get_cities(), airlines=get_airline_names(),
-                           today=date.today().isoformat())
+                           today=today_ist().isoformat())
 
 
 @app.errorhandler(404)

@@ -9,9 +9,14 @@ Two modes:
 
 On first use per process an idempotent migration runs in both modes: adds
 missing columns, backfills PNR/status/airport codes, recomputes loyalty
-tiers from points, refreshes stale demo flight dates into the near future
-and converts a persisted old (non-Indian) seed to the Indian route network.
-Safe to run repeatedly; never raises.
+tiers from points, refreshes stale demo flight dates into the near future,
+converts a persisted old (non-Indian) seed to the Indian route network and
+fills rich demo data (rich_seed.py: 24 users, 90 extra past/upcoming
+flights, ~180 tickets/payments) without duplicating or overwriting user
+changes. Managed flight dates are re-based relative to today (IST) on each
+boot so search always has upcoming flights and history always has past
+ones. All flight times are Asia/Kolkata wall times. Safe to run
+repeatedly; never raises.
 
 SQLite remains PRIMARY in demo mode. If NEON_DATABASE_URL (or
 BACKUP_DATABASE_URL) is set, backup.py keeps a snapshot of the SQLite
@@ -20,10 +25,11 @@ is missing/empty, before seeding. In MySQL mode the Neon backup is
 skipped (MySQL is already external). Without the env var, behaviour is
 unchanged.
 """
+import hashlib
 import os
 import re
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 USE_MYSQL = bool(os.environ.get('DB_HOST'))
@@ -41,7 +47,9 @@ CITY_CODES = {
     'Mumbai': 'BOM', 'Delhi': 'DEL', 'Bengaluru': 'BLR', 'Chennai': 'MAA',
     'Mangaluru': 'IXE', 'Hyderabad': 'HYD', 'Goa': 'GOI', 'Kochi': 'COK',
     'Pune': 'PNQ', 'Kolkata': 'CCU', 'Ahmedabad': 'AMD', 'Jaipur': 'JAI',
-    'Lucknow': 'LKO', 'Thiruvananthapuram': 'TRV',
+    'Lucknow': 'LKO', 'Thiruvananthapuram': 'TRV', 'Coimbatore': 'CJB',
+    'Indore': 'IDR', 'Guwahati': 'GAU', 'Bhubaneswar': 'BBI',
+    'Chandigarh': 'IXC', 'Nagpur': 'NAG',
 }
 AIRLINE_PREFIX = {'IndiGo': '6E', 'Air India': 'AI', 'Air India Express': 'IX',
                   'Akasa Air': 'QP', 'SpiceJet': 'SG'}
@@ -86,11 +94,14 @@ INDIAN_ROUTES = [
 
 NEW_COLUMNS = {
     'Flight': [('source_code', 'VARCHAR(10)'), ('dest_code', 'VARCHAR(10)'),
-               ('flight_no', 'VARCHAR(20)'), ('stops', 'INT DEFAULT 0')],
+               ('flight_no', 'VARCHAR(20)'), ('stops', 'INT DEFAULT 0'),
+               ('seed_key', 'VARCHAR(50)')],
     'Ticket': [('pnr', 'VARCHAR(20)'), ('status', "VARCHAR(30) DEFAULT 'Booked'"),
                ('discount_applied', 'INT DEFAULT 0'), ('points_earned', 'INT DEFAULT 0'),
                ('points_redeemed', 'INT DEFAULT 0'), ('gate', 'VARCHAR(10)'),
-               ('refund_amount', 'DECIMAL(10,2)'), ('passenger_name', 'VARCHAR(100)')],
+               ('refund_amount', 'DECIMAL(10,2)'), ('passenger_name', 'VARCHAR(100)'),
+               ('seed_key', 'VARCHAR(50)')],
+    'Payment': [('seed_key', 'VARCHAR(50)')],
 }
 _schema_ready_for = set()
 
@@ -104,6 +115,43 @@ def tier_for_points(points):
     if points >= 500:
         return 'Silver'
     return 'Bronze'
+
+
+IST = timezone(timedelta(hours=5, minutes=30), 'IST')
+
+
+def now_ist():
+    """Current Asia/Kolkata wall time as a naive datetime, matching how
+    flight departure/arrival times are stored (IST wall times) even when
+    the server itself runs in UTC (e.g. Render)."""
+    return datetime.now(IST).replace(tzinfo=None)
+
+
+def today_ist():
+    return now_ist().date()
+
+
+def occupancy_rate(flight_no, departure_dt=None, now=None):
+    """Deterministic pseudo-occupancy % for a flight, so the demo cabin
+    looks lived-in and load factors vary by flight (past flights fuller).
+    Stable between page loads; real tickets add on top."""
+    digest = hashlib.md5(f'skybook-rate-{flight_no}'.encode()).hexdigest()
+    rate = 22 + int(digest[:6], 16) % 57  # 22-78%
+    if departure_dt is not None and departure_dt < (now or now_ist()):
+        rate = min(85, rate + 15)
+    return rate
+
+
+def pseudo_occupied(flight_no, label, departure_dt=None, now=None):
+    rate = occupancy_rate(flight_no, departure_dt, now)
+    try:
+        row = int(str(label)[:-1])
+    except (TypeError, ValueError):
+        row = 99
+    if row <= 2:  # Business cabin is emptier than Economy
+        rate = int(rate * 0.55)
+    digest = hashlib.md5(f'skybook-{flight_no}-{label}'.encode()).hexdigest()
+    return int(digest[:6], 16) % 100 < rate
 
 
 def _seed_sqlite(conn):
@@ -297,8 +345,9 @@ def _ensure_schema(conn):
                          dc or CITY_CODES.get(dst, (dst or '')[:3].upper()),
                          fno or f"{AIRLINE_PREFIX.get(airline, 'SB')}-{100 + fid}",
                          stops or 0, fid))
-        now = datetime.now()
-        cur.execute("SELECT flight_id, departure, duration FROM Flight ORDER BY flight_id")
+        now = now_ist()
+        cur.execute("SELECT flight_id, departure, duration FROM Flight "
+                    "WHERE seed_key IS NULL ORDER BY flight_id")
         stale = 0
         for fid, dep, duration in cur.fetchall():
             dep_dt = _parse_dt(dep)
@@ -323,9 +372,21 @@ def _ensure_schema(conn):
         for lid, points in cur.fetchall():
             cur.execute("UPDATE LoyaltyProgram SET tier_level=%s WHERE loyalty_id=%s",
                         (tier_for_points(points), lid))
+        # Rich demo fill (users/flights/tickets/payments). Idempotent:
+        # inserts only missing seed_key/email rows and re-dates managed
+        # flights relative to today IST; never resets bookings, points
+        # or passwords. Runs in MySQL mode too (Neon backup is the only
+        # SQLite-only part, and it is skipped for MySQL as before).
+        from rich_seed import seed_rich_data
+        seed_rich_data(cur, now=now_ist(), city_codes=CITY_CODES,
+                       airline_seats=AIRLINE_SEATS,
+                       airline_prefix=AIRLINE_PREFIX,
+                       tier_for_points=tier_for_points,
+                       pseudo_occupied=pseudo_occupied)
         conn.commit()
         cur.close()
-    except Exception:
+    except Exception as err:  # noqa: BLE001 - demo must still boot
+        print(f'SkyBook schema/seed warning: {err}')
         try:
             conn.rollback()
         except Exception:

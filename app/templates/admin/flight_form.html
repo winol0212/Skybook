@@ -31,7 +31,7 @@ value="{{ flight.price|round|int if flight and flight.price else '' }}" placehol
 value="{{ flight.seats if flight else 180 }}"></div>
 <div class="field"><label for="status">Status</label>
 <select id="status" name="status">
-{% for s in ['Scheduled','Delayed','Cancelled'] %}
+{% for s in ['Scheduled','Delayed','Cancelled','Completed'] %}
 <option {% if flight and flight.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
 </select></div>
 <div class="field"><label for="stops">Stops</label>

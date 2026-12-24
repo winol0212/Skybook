@@ -1,7 +1,10 @@
 use `skybook`;
 -- SkyBook schema + Indian demo seed. Flight dates are placeholders:
 -- config.py shifts them into the near future on first run (and whenever
--- they go stale), preserving time of day and duration.
+-- they go stale), preserving time of day and duration. On first app boot
+-- rich_seed.py idempotently adds the full demo data set (24 users, 90
+-- extra past/upcoming flights, ~180 tickets/payments; seed_key columns
+-- mark managed rows so redeploys never duplicate them).
 
 CREATE TABLE Admin (
     admin_id INT PRIMARY KEY, admin_name VARCHAR(100),
@@ -29,7 +32,7 @@ CREATE TABLE Flight (
     issue TEXT, last_seat INT, bus_seats INT, last_bus_seat INT,
     admin_id INT, airline_id INT, city VARCHAR(100),
     source_code VARCHAR(10), dest_code VARCHAR(10),
-    flight_no VARCHAR(20), stops INT DEFAULT 0,
+    flight_no VARCHAR(20), stops INT DEFAULT 0, seed_key VARCHAR(50),
     FOREIGN KEY (admin_id) REFERENCES Admin(admin_id),
     FOREIGN KEY (airline_id) REFERENCES Airline(airline_id),
     FOREIGN KEY (city) REFERENCES Cities(city)
@@ -47,7 +50,7 @@ CREATE TABLE Feedback (
 );
 CREATE TABLE Payment (
     payment_id INT PRIMARY KEY auto_increment, card_no BIGINT, user_id INT,
-    flight_id INT, expire_date DATE, amount DECIMAL(10,2),
+    flight_id INT, expire_date DATE, amount DECIMAL(10,2), seed_key VARCHAR(50),
     FOREIGN KEY (user_id) REFERENCES Users(user_id),
     FOREIGN KEY (flight_id) REFERENCES Flight(flight_id)
 );
@@ -63,7 +66,7 @@ CREATE TABLE Ticket (
     pnr VARCHAR(20), status VARCHAR(30) DEFAULT 'Booked',
     discount_applied INT DEFAULT 0, points_earned INT DEFAULT 0,
     points_redeemed INT DEFAULT 0, gate VARCHAR(10),
-    refund_amount DECIMAL(10,2), passenger_name VARCHAR(100),
+    refund_amount DECIMAL(10,2), passenger_name VARCHAR(100), seed_key VARCHAR(50),
     FOREIGN KEY (passenger_id) REFERENCES Passenger_Profile(passenger_id),
     FOREIGN KEY (flight_id) REFERENCES Flight(flight_id),
     FOREIGN KEY (user_id) REFERENCES Users(user_id)

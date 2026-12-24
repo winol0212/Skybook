@@ -34,8 +34,11 @@ The application follows the MVC (Model-View-Controller) architecture using Flask
 - **Flight search** — From/To (with swap), date, passengers and class, with
   result cards showing airline, times, duration, ₹ fare and seats left;
   sort by price/time/duration and filter by airline, non-stop and max price.
-  Indian route network: BOM–DEL, BLR–MAA, IXE–BLR, DEL–HYD and more,
-  with realistic ₹ fares and dates that auto-shift into the near future.
+  Indian route network across 20 cities/airports (BOM–DEL, BLR–MAA,
+  IXE–BLR, DEL–HYD, CJB–MAA, GAU–CCU and more) with realistic ₹ fares.
+  The demo is richly seeded (see *Rich demo data* below): 120 flights —
+  90 upcoming and 30 past — re-dated relative to today (IST) on each
+  boot, so search always has flights and history always has past trips.
 - **Seat-map booking** — visual 3–3 cabin grid with occupied seats disabled,
   Business (rows 1–2) and extra-legroom (rows 3–5, +₹499) zone pricing, and
   full server-side validation (no double-booking, capacity, flight status).
@@ -60,9 +63,10 @@ The application follows the MVC (Model-View-Controller) architecture using Flask
   self-registration is disabled (seeded admins only).
 - **Flights** — add, edit and delete flights; partial, case-insensitive
   source/destination filtering; assign staff.
-- **Analytics** — revenue, bookings by route and airline, load factor,
-  flight-status / loyalty-tier / class charts (portable SQL, works on both
-  SQLite demo and MySQL), plus bookings and users tables.
+- **Analytics** — revenue (₹7.7 lakh+ of active bookings in the seed),
+  bookings by route and airline, load factor, flight-status /
+  loyalty-tier / class charts (portable SQL, works on both SQLite demo
+  and MySQL), plus full bookings (183 tickets) and users (24) tables.
 - **CSV export** — download bookings and flights as CSV.
 - **Airlines, cities, airports** — add and view reference data.
 - **Responsive, dark-mode UI** — works at 390px with scrollable tables,
@@ -80,7 +84,8 @@ The application follows the MVC (Model-View-Controller) architecture using Flask
 
 ```
 flight_booking_system/
-├── config.py                    # Database configuration
+├── config.py                    # Database configuration + migrations
+├── rich_seed.py                 # Idempotent rich demo data seeding
 ├── run.py                       # Application entry point
 ├── flightbooking.sql            # Database schema and sample data
 ├── requirements.txt            # Python dependencies
@@ -400,6 +405,66 @@ Try booking with the demo card `4111 1111 1111 1111`, any future expiry
 (MM/YY) and any 3-digit CVV. The demo database is reseeded/refreshed
 automatically (Indian routes, near-future dates) and schema migrations are
 idempotent, so redeploys are safe.
+
+### Rich demo data
+
+On first boot (SQLite demo and MySQL alike) `rich_seed.py` idempotently
+fills the demo — matched by `seed_key`/email, inserting only what is
+missing, so redeploys and Neon restores never duplicate records and a
+booking you cancel/check in, your loyalty points and your password are
+never reset. Managed flight dates are re-based relative to today in
+Asia/Kolkata (IST) on each boot. Seeded totals:
+
+- **24 users** with passenger profiles and varied loyalty points/tiers
+  (7 Bronze, 7 Silver, 6 Gold, 4 Platinum).
+- **120 flights**: 90 upcoming + 30 past (28 Completed), 70 routes over
+  20 Indian cities/airports and 5 airlines (IndiGo, Air India, Air India
+  Express, Akasa Air, SpiceJet), ₹2,499–₹6,899 base fares, varied seat
+  occupancy/load factor per flight.
+- **183 tickets / 129 PNRs** with a payment per PNR: 79 Booked
+  (confirmed), 69 Checked-in, 20 Cancelled and 15 Refunded (90% refund
+  amounts), 150 Economy + 33 Business, seats, gates, loyalty
+  points earned/redeemed and some 10% loyalty discounts. Plus staff and
+  airport assignments, baggage/meals for checked-in passengers and
+  feedback rows, so admin analytics, bookings/users tables and both CSV
+  exports are full.
+- **Alice** (`alice@example.com` / `pass123`, 500 points, Silver) has
+  23 bookings — 13 upcoming and 10 past, including checked-in,
+  cancelled and refunded trips — so My Bookings, ticket/QR boarding
+  pass, check-in, cancel/refund and discount flows can all be tried
+  immediately.
+
+All seeded demo accounts (passwords migrate to hashes on first login):
+
+| Email | Password | Tier |
+|---|---|---|
+| alice@example.com | pass123 | Silver (500 pts) |
+| bob@example.com | pass456 | Gold |
+| charlie@example.com | mypwd123 | Bronze |
+| david@example.com | pwd12345 | Silver |
+| eve@example.com | adminpass | Platinum |
+| frank@example.com | userpass1 | Bronze |
+| priya@example.com | priya123 | Platinum |
+| rohan@example.com | rohan123 | Gold |
+| sneha@example.com | sneha123 | Silver |
+| arjun@example.com | arjun123 | Bronze |
+| kavya@example.com | kavya123 | Platinum |
+| vikram@example.com | vikram123 | Silver |
+| ananya@example.com | ananya123 | Gold |
+| rahul@example.com | rahul123 | Bronze |
+| meera@example.com | meera123 | Silver |
+| aditya@example.com | aditya123 | Gold |
+| isha@example.com | isha123 | Bronze |
+| karan@example.com | karan123 | Platinum |
+| divya@example.com | divya123 | Silver |
+| nikhil@example.com | nikhil123 | Bronze |
+| pooja@example.com | pooja123 | Gold |
+| sanjay@example.com | sanjay123 | Silver |
+| rhea@example.com | rhea123 | Bronze |
+| manoj@example.com | manoj123 | Gold |
+
+Admin: `alice@example.com` / `password123` (also bob@example.com /
+adminpass1 and carol@example.com / securepwd2).
 
 To use MySQL instead, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`
 and `DB_NAME` environment variables.

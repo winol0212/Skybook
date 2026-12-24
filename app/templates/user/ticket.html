@@ -48,9 +48,9 @@ Arrives {{ t.arrival_dt|timefmt }}</div></div>
 <div><div class="muted">Loyalty</div><strong>+{{ t.points_earned or 0 }} pts</strong>
 {% if t.points_redeemed %}<br><span class="muted">−{{ t.points_redeemed }} redeemed</span>{% endif %}</div>
 </div>
-{% if t.ticket_status=='Cancelled' %}
-<p class="flash error" style="margin-top:18px">This booking was cancelled.
-{% if t.refund_amount %}Refund {{ t.refund_amount|inr }} (90% of fare) to your card in 5–7 business days.{% endif %}</p>
+{% if t.ticket_status in ['Cancelled','Refunded'] %}
+<p class="flash error" style="margin-top:18px">This booking was {{ t.ticket_status|lower }}.
+{% if t.refund_amount %}Refund {{ t.refund_amount|inr }} (90% of fare){% if t.ticket_status=='Refunded' %} has been credited to your card{% else %} to your card in 5–7 business days{% endif %}.{% endif %}</p>
 {% endif %}
 </div>
 <div class="pass-stub">

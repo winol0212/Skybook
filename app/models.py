@@ -1,6 +1,5 @@
 """SkyBook data layer. All SQL is portable between MySQL and the SQLite
 demo (no CONCAT/DATE_FORMAT/etc.); route labels are built in Python."""
-import hashlib
 import re
 import secrets
 import string
@@ -8,9 +7,11 @@ from datetime import datetime, timedelta
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from config import CITY_CODES, init_db, tier_for_points
+from config import (CITY_CODES, init_db, now_ist, pseudo_occupied,
+                    tier_for_points)
 
 ACTIVE_TICKET_STATUSES = ('Booked', 'Checked-in')
+INACTIVE_TICKET_STATUSES = ('Cancelled', 'Refunded')
 BUSINESS_ROWS = 2
 EXTRA_LEGROOM_ROWS = (3, 4, 5)
 EXTRA_LEGROOM_FEE = 499
@@ -142,7 +143,7 @@ def create_reset_code(email):
     if not user:
         return None
     code = ''.join(secrets.choice(string.digits) for _ in range(6))
-    expires = (datetime.now() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
+    expires = (now_ist() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
     conn = init_db()
     try:
         cur = conn.cursor()
@@ -165,7 +166,7 @@ def reset_password_with_code(email, code, new_password):
     if not row or not is_hashed(row['pwd_reset_token']):
         return False, 'No reset code found. Please request a new code.'
     expires = parse_dt(row['pwd_reset_expires'])
-    if expires and expires < datetime.now():
+    if expires and expires < now_ist():
         return False, 'Reset code has expired. Please request a new code.'
     if not check_password_hash(row['pwd_reset_token'], (code or '').strip()):
         return False, 'Incorrect reset code. Please check and try again.'
@@ -287,7 +288,7 @@ def search_flights(source='', destination='', travel_date='', passengers=1,
                    non_stop=False, max_price=None):
     flights = [enrich_flight(f) for f in
                _rows("SELECT * FROM Flight ORDER BY departure, flight_id")]
-    now = datetime.now()
+    now = now_ist()
     results = []
     for f in flights:
         if f['departure_dt'] and f['departure_dt'] < now - timedelta(hours=1):
@@ -349,13 +350,6 @@ def parse_seat(label):
     return int(match.group(1)), match.group(2)
 
 
-def pseudo_occupied(flight_id, label):
-    """Deterministic seeded occupancy so the demo cabin looks lived-in and
-    seats_left is stable between page loads."""
-    digest = hashlib.md5(f"skybook-{flight_id}-{label}".encode()).hexdigest()
-    return int(digest[:6], 16) % 100 < 32
-
-
 def active_booked_seats(flight_id):
     rows = _rows("SELECT seat_no FROM Ticket WHERE flight_id = %s "
                  "AND COALESCE(status,'Booked') IN ('Booked','Checked-in')", (flight_id,))
@@ -369,7 +363,8 @@ def occupied_seats(flight, booked=None):
     for row in range(1, flight['rows'] + 1):
         for letter in 'ABCDEF':
             label = seat_label(row, letter)
-            if pseudo_occupied(flight['flight_id'], label):
+            if pseudo_occupied(flight['flight_no'], label,
+                               flight.get('departure_dt')):
                 occupied.add(label)
     return occupied
 
@@ -437,7 +432,7 @@ def validate_payment_details(card_no, expire_date, cvv=None):
         if expiry_dt is None:
             raise ValueError('Invalid expiry date. Use MM/YY.')
         expiry_str = expiry_dt.strftime('%Y-%m-%d')
-    if expiry_dt.date() < datetime.now().date():
+    if expiry_dt.date() < now_ist().date():
         raise ValueError('Card has expired. Please use a different card.')
     if cvv is not None and not re.fullmatch(r'\d{3}', str(cvv).strip()):
         raise ValueError('Invalid CVV. It must be 3 digits.')
@@ -468,7 +463,7 @@ def book_flight(user_id, flight_id, seats, card_no, expire_date, cvv=None,
         flight = enrich_flight(flight_row)
         if flight['status'] != 'Scheduled':
             raise ValueError(f"This flight is {flight['status']} and cannot be booked.")
-        if flight['departure_dt'] and flight['departure_dt'] < datetime.now():
+        if flight['departure_dt'] and flight['departure_dt'] < now_ist():
             raise ValueError('This flight has already departed.')
         cur.execute("SELECT passenger_id, f_name, l_name FROM Passenger_Profile "
                     "WHERE user_id = %s ORDER BY passenger_id LIMIT 1", (user_id,))
@@ -626,8 +621,8 @@ def cancel_booked_flight(ticket_id, user_id):
     ticket = get_ticket_detail(ticket_id, user_id)
     if not ticket:
         raise ValueError('Booking not found.')
-    if ticket['ticket_status'] == 'Cancelled':
-        raise ValueError('This booking is already cancelled.')
+    if ticket['ticket_status'] in INACTIVE_TICKET_STATUSES:
+        raise ValueError(f"This booking is already {ticket['ticket_status'].lower()}.")
     if ticket['ticket_status'] == 'Checked-in':
         raise ValueError('Checked-in bookings cannot be cancelled online.')
     refund = round(float(ticket['cost']) * CANCELLATION_REFUND_RATE, 2)
@@ -869,7 +864,7 @@ def _route_rows(extra_select, order_by):
     rows = _rows(
         f"SELECT f.source, f.destination, f.source_code, f.dest_code, {extra_select} "
         "FROM Flight f JOIN Ticket t ON t.flight_id=f.flight_id "
-        "WHERE COALESCE(t.status,'Booked') != 'Cancelled' "
+        "WHERE COALESCE(t.status,'Booked') NOT IN ('Cancelled','Refunded') "
         f"GROUP BY f.source, f.destination, f.source_code, f.dest_code "
         f"ORDER BY {order_by} DESC LIMIT 8")
     for r in rows:
@@ -893,7 +888,7 @@ def get_revenue_per_airline():
     rows = _rows(
         "SELECT f.airline, SUM(t.cost) AS revenue, COUNT(t.ticket_id) AS bookings "
         "FROM Flight f JOIN Ticket t ON t.flight_id=f.flight_id "
-        "WHERE COALESCE(t.status,'Booked') != 'Cancelled' "
+        "WHERE COALESCE(t.status,'Booked') NOT IN ('Cancelled','Refunded') "
         "GROUP BY f.airline ORDER BY revenue DESC")
     for r in rows:
         r['revenue'] = float(r['revenue'] or 0)
@@ -911,12 +906,13 @@ def get_loyalty_tier_counts():
 
 def get_class_booking_counts():
     return _rows("SELECT class, COUNT(*) AS count FROM Ticket "
-                 "WHERE COALESCE(status,'Booked') != 'Cancelled' GROUP BY class")
+                 "WHERE COALESCE(status,'Booked') NOT IN ('Cancelled','Refunded') "
+                 "GROUP BY class")
 
 
 def get_analytics_summary():
     tickets = _rows("SELECT cost, COALESCE(status,'Booked') AS status FROM Ticket")
-    active = [t for t in tickets if t['status'] != 'Cancelled']
+    active = [t for t in tickets if t['status'] not in INACTIVE_TICKET_STATUSES]
     flights = [enrich_flight(f) for f in _rows("SELECT * FROM Flight ORDER BY departure")]
     load = []
     for f in flights:

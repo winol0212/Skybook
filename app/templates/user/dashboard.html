@@ -46,8 +46,8 @@ Manage check-in, discounts and cancellations here.</p></div>
 <div class="route-line" style="margin-top:14px">
 <div><span class="price">{{ f.cost|inr }}</span>
 {% if f.discount_applied %}<span class="badge tier">10% loyalty discount applied</span>{% endif %}
-{% if f.ticket_status=='Cancelled' and f.refund_amount %}
-<br><span class="muted">Refund {{ f.refund_amount|inr }} (90% of fare)</span>{% endif %}
+{% if f.ticket_status in ['Cancelled','Refunded'] and f.refund_amount %}
+<br><span class="muted">Refund {{ f.refund_amount|inr }} (90% of fare){% if f.ticket_status=='Refunded' %} — credited{% endif %}</span>{% endif %}
 </div>
 <div class="actions" style="margin-left:auto">
 <a class="btn small secondary" href="{{ url_for('user.ticket', ticket_id=f.ticket_id) }}">

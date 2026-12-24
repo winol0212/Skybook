@@ -18,7 +18,7 @@ from app.models import (add_airline, add_airport, add_city, add_flight,
 from config import CITY_CODES
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
-STATUSES = ('Scheduled', 'Delayed', 'Cancelled')
+STATUSES = ('Scheduled', 'Delayed', 'Cancelled', 'Completed')
 
 
 @admin_bp.before_request
